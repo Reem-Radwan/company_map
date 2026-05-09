@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1.0" />
+  <title>Prometheus Real Estate Map</title>
+
+  <!-- Leaflet -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <!-- Leaflet MarkerCluster -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+
+  <!-- React + Babel -->
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+
+  <style>
+    * { margin:0; padding:0; box-sizing:border-box; }
+
+:root {
+  --primary: #FF6B35;
+  --primary-dark: #E85A28;
+  --primary-light: #FF8557;
+  --secondary: #004E89;
+  --secondary-light: #1A6BA8;
+  --dark: #0F1419;
+  --gray-900: #1C2127;
+  --gray-800: #2D333A;
+  --gray-700: #404854;
+  --gray-600: #5C6370;
+  --gray-500: #7C8591;
+  --gray-400: #9CA3AF;
+  --gray-300: #D1D5DB;
+  --gray-200: #E5E7EB;
+  --gray-100: #F3F4F6;
+  --white: #FFFFFF;
+  --danger: #EF4444;
+  --success: #10B981;
+  --warning: #F59E0B;
+}
+
+body {
+  font-family: 'Outfit', -apple-system, BlinkMacSystemFont, sans-serif;
+  overflow: hidden;
+  background: var(--gray-100);
+  color: var(--dark);
+}
+
+#root { width:100vw; height:100vh; }
+
+/* ─── Layout ─── */
+.app-container { display: flex; flex-direction: column; height: 100vh; }
+
+.main-content {
+  display: flex;
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+}
+
+.map-wrapper {
+  flex: 1;
+  position: relative;
+  overflow: hidden;
+  min-width: 0;
+}
+
+#map {
+  width: 100%;
+  height: 100%;
+  animation: mapReveal 1.5s cubic-bezier(0.22, 1, 0.36, 1) 0.3s forwards;
+  opacity: 0;
+}
+
+@keyframes mapReveal {
+  0% { opacity: 0; transform: scale(1.06) translateY(16px); filter: blur(8px) brightness(0.6); }
+  50% { filter: blur(2px) brightness(1); }
+  85% { transform: scale(1) translateY(0); filter: blur(0px) brightness(1); }
+  100% { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ─── TOP CONTROLS ─── */
+.top-controls {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  right: 14px;
+  z-index: 650;
+  display: flex;
+  flex-direction: row;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: nowrap;
+}
+
+.search-container {
+  position: relative;
+  width: 240px;
+  flex-shrink: 0;
+}
+
+.search-box {
+  background: var(--white);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.14);
+  border: 2px solid transparent;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.search-box.focused {
+  border-color: var(--primary);
+  box-shadow: 0 8px 28px rgba(255, 107, 53, 0.22);
+  transform: translateY(-1px);
+}
+
+.search-icon { color: var(--gray-500); font-size: 15px; flex-shrink: 0; }
+.search-box.focused .search-icon { color: var(--primary); }
+
+.search-box input {
+  flex: 1;
+  border: none;
+  outline: none;
+  font-size: 13px;
+  color: var(--dark);
+  font-weight: 500;
+  font-family: 'Outfit', sans-serif;
+  background: transparent;
+  min-width: 0;
+}
+
+.search-box input::placeholder { color: var(--gray-400); }
+
+.clear-search {
+  width: 20px; height: 20px;
+  border-radius: 50%;
+  background: var(--gray-100);
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--gray-600);
+  transition: all 0.2s;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+.clear-search:hover { background: var(--primary); color: var(--white); transform: rotate(90deg); }
+
+.right-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+}
+
+.filters-container {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+  align-items: center;
+  overflow: visible;
+}
+
+.reset-under-search {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 16px;
+  background: var(--white);
+  border: 2px solid var(--gray-200);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--gray-700);
+  font-family: 'Outfit', sans-serif;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+  width: fit-content;
+  white-space: nowrap;
+  margin-top: 4px;
+}
+.reset-under-search:hover {
+  background: var(--primary);
+  color: var(--white);
+  border-color: var(--primary);
+  box-shadow: 0 4px 16px rgba(255,107,53,0.3);
+  transform: translateY(-1px);
+}
+
+/* Search results dropdown */
+.search-results {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  background: var(--white);
+  border-radius: 10px;
+  margin-top: 4px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.15);
+  max-height: 280px;
+  overflow-y: auto;
+  z-index: 700;
+  border: 2px solid var(--gray-200);
+  animation: slideDown 0.2s ease-out;
+}
+
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.result-item {
+  padding: 7px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  transition: all 0.2s;
+  border-bottom: 1px solid var(--gray-100);
+}
+
+.result-icon {
+  width: 28px; height: 28px;
+  border-radius: 6px;
+  background: linear-gradient(135deg, var(--gray-100) 0%, var(--gray-200) 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+
+.result-name { font-weight: 700; color: var(--dark); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-sub { font-size: 10px; color: var(--gray-600); font-weight: 500; margin-top: 1px; line-height: 1.2; }
+
+.result-category { padding: 6px 10px; background: var(--gray-50); border-bottom: 1px solid var(--gray-200); }
+.result-category-title { font-size: 10px; font-weight: 900; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 6px; }
+
+.result-item:hover { background: linear-gradient(135deg, rgba(255,107,53,0.08) 0%, rgba(255,107,53,0.12) 100%); }
+.result-item:last-child { border-bottom: none; }
+.result-item:hover .result-icon { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: var(--white); }
+.result-content { flex: 1; min-width: 0; }
+
+.search-reset-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--primary);
+  border-top: 2px solid var(--gray-100);
+  background: rgba(255,107,53,0.04);
+  transition: all 0.2s;
+  border-radius: 0 0 10px 10px;
+}
+.search-reset-row:hover { background: rgba(255,107,53,0.12); }
+
+/* ─── Filter Pills ─── */
+.filter-pill {
+  background: var(--white);
+  border: 2px solid var(--gray-200);
+  border-radius: 10px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-size: 12px;
+  color: var(--dark);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.07);
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  white-space: nowrap;
+  position: relative;
+  overflow: hidden;
+  font-family: 'Outfit', sans-serif;
+}
+
+.filter-pill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+  opacity: 0;
+  transition: opacity 0.3s;
+  z-index: -1;
+}
+
+.filter-pill:hover { transform: translateY(-2px); box-shadow: 0 5px 16px rgba(0,0,0,0.13); border-color: var(--primary); }
+.filter-pill.active { color: black; border-color: var(--primary); }
+.filter-pill.active::before { opacity: 1; }
+.filter-pill-icon { font-size: 14px; }
+
+.filter-badge {
+  background: var(--primary);
+  color: var(--white);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-size: 10px;
+  font-weight: 900;
+  min-width: 18px;
+  text-align: center;
+  transition: all 0.3s;
+}
+.filter-pill.active .filter-badge { background: black; color: var(--primary); }
+
+/* ─── Filter Panels ─── */
+.filter-panel {
+  position: absolute;
+  background: var(--white);
+  border-radius: 12px;
+  box-shadow: 0 10px 32px rgba(0,0,0,0.16);
+  z-index: 700;
+  animation: panelSlide 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+  border: 1.5px solid var(--gray-200);
+  overflow: hidden;
+  width: 300px;
+  max-height: 440px;
+}
+
+@keyframes panelSlide {
+  from { opacity: 0; transform: translateY(-10px) scale(0.98); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.filter-header {
+  background: var(--white);
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1.5px solid var(--gray-200);
+}
+
+.filter-title { font-size: 14px; font-weight: 800; color: var(--dark); }
+
+.close-filter {
+  background: var(--gray-100);
+  border: none;
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 15px; font-weight: 700;
+  color: var(--gray-600);
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+}
+.close-filter:hover { background: var(--primary); color: var(--white); transform: rotate(90deg); }
+
+.filter-content { padding: 12px; }
+
+.filter-section {
+  margin-bottom: 10px;
+  padding: 10px;
+  background: var(--gray-50);
+  border-radius: 8px;
+  border: 1px solid var(--gray-200);
+}
+
+.filter-section-title {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--gray-800);
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.filter-section-count {
+  background: var(--primary);
+  color: var(--white);
+  border-radius: 4px;
+  padding: 2px 6px;
+  font-size: 9px;
+  font-weight: 900;
+}
+
+.price-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+.input-wrapper { position: relative; }
+.input-wrapper label { font-size: 10px; color: var(--gray-700); font-weight: 700; display: block; margin-bottom: 4px; }
+
+.filter-input {
+  width: 100%;
+  padding: 7px 8px;
+  border: 1.5px solid var(--gray-300);
+  border-radius: 6px;
+  outline: none;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--dark);
+  background: var(--white);
+  transition: all 0.3s;
+  font-family: 'Outfit', sans-serif;
+}
+.filter-input:focus { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(255,107,53,0.1); }
+
+.checkbox-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+
+.checkbox-item {
+  padding: 6px 4px;
+  background: var(--white);
+  border: 1.5px solid var(--gray-300);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+  position: relative;
+}
+.checkbox-item:hover { border-color: var(--primary-light); transform: translateY(-1px); }
+.checkbox-item.selected { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: var(--white); border-color: var(--primary); }
+
+.checkbox-label { font-size: 10px; font-weight: 700; color: var(--gray-700); cursor: pointer; display: block; }
+.checkbox-item.selected .checkbox-label { color: var(--white); }
+.checkbox-input { position: absolute; opacity: 0; width: 0; height: 0; }
+
+.filter-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1.5px solid var(--gray-200);
+}
+
+.filter-btn {
+  padding: 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+  border: none;
+  transition: all 0.3s;
+  font-family: 'Outfit', sans-serif;
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+}
+.filter-btn.clear { background: var(--gray-100); color: var(--gray-700); border: 1.5px solid var(--gray-300); }
+.filter-btn.clear:hover { background: var(--gray-200); color: var(--dark); transform: translateY(-1px); }
+.filter-btn.apply { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: var(--white); box-shadow: 0 3px 10px rgba(255,107,53,0.28); }
+.filter-btn.apply:hover { transform: translateY(-1px); box-shadow: 0 5px 14px rgba(255,107,53,0.38); }
+
+.quick-presets { display: flex; gap: 5px; margin-top: 8px; flex-wrap: wrap; }
+.preset-btn {
+  padding: 4px 8px;
+  border-radius: 5px; font-size: 10px; font-weight: 700;
+  cursor: pointer; border: 1.5px solid var(--gray-300);
+  background: var(--white); color: var(--gray-700); transition: all 0.2s;
+}
+.preset-btn:hover { border-color: var(--primary-light); color: var(--primary); }
+
+/* ─── Sidebar ─── */
+.sidebar {
+  width: 380px;
+  background: var(--white);
+  box-shadow: -4px 0 24px rgba(0,0,0,0.12);
+  z-index: 600;
+  overflow: auto;
+  position: relative;
+  animation: slideIn 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+  flex-shrink: 0;
+}
+
+@keyframes slideIn {
+  from { transform: translateX(30px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.sidebar-header {
+  padding: 24px 20px;
+  position: sticky; top: 0;
+  background: linear-gradient(135deg, var(--dark) 0%, var(--gray-900) 100%);
+  z-index: 2;
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 16px;
+  border-bottom: 3px solid var(--primary);
+}
+
+.sidebar-title { font-size: 22px; font-weight: 900; color: var(--white); }
+.sidebar-subtitle { font-size: 14px; color: var(--gray-300); margin-top: 6px; font-weight: 600; }
+
+.sidebar-content { padding: 16px; }
+
+.project-row {
+  display: flex; align-items: center; gap: 14px;
+  padding: 14px;
+  border-radius: 12px;
+  border: 2px solid var(--gray-200);
+  margin-bottom: 10px;
+  cursor: pointer;
+  transition: all 0.3s;
+  background: var(--white);
+}
+.project-row:hover { border-color: var(--primary); box-shadow: 0 8px 24px rgba(255,107,53,0.15); transform: translateY(-2px); }
+.project-row.selected { border-color: var(--primary); background: linear-gradient(135deg, rgba(255,107,53,0.05) 0%, rgba(255,107,53,0.08) 100%); }
+
+.thumb { width: 54px; height: 54px; border-radius: 10px; overflow: hidden; flex-shrink: 0; background: var(--gray-100); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; }
+
+.project-meta { flex: 1; min-width: 0; }
+.project-name { font-weight: 800; color: var(--dark); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.project-dev { font-weight: 600; color: var(--gray-600); font-size: 12px; margin-top: 3px; }
+
+.project-price { font-weight: 900; color: var(--primary); font-size: 14px; text-align: right; }
+.project-price span { font-weight: 600; color: var(--gray-500); font-size: 10px; display: block; margin-top: 3px; text-transform: uppercase; }
+
+/* ─── Project Modal ─── */
+.project-modal {
+  position: fixed;
+  top: 0;
+  right: 0;
+  height: 100%;
+  width: 420px;
+  background: var(--white);
+  z-index: 800;
+  box-shadow: -8px 0 48px rgba(0,0,0,0.25);
+  overflow: auto;
+  animation: modalSlide 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@keyframes modalSlide {
+  from { transform: translateX(30px); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+.project-modal-header { position: relative; overflow: hidden; background: var(--gray-900); }
+
+.project-modal-close {
+  position: absolute; top: 12px; right: 12px;
+  width: 32px; height: 32px;
+  border: none; border-radius: 50%;
+  background: rgba(255,255,255,0.92);
+  cursor: pointer;
+  font-size: 18px; font-weight: 700;
+  color: var(--gray-600);
+  z-index: 5;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center;
+}
+.project-modal-close:hover { background: var(--primary); color: var(--white); transform: rotate(90deg); }
+
+.modal-tabs {
+  display: flex;
+  background: var(--gray-900);
+  border-bottom: 2px solid rgba(255,255,255,0.1);
+}
+.modal-tab {
+  flex: 1;
+  padding: 10px;
+  background: none;
+  border: none;
+  color: rgba(255,255,255,0.5);
+  font-weight: 700;
+  font-size: 13px;
+  cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.2s;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
+}
+.modal-tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+.modal-tab:hover:not(.active) { color: rgba(255,255,255,0.8); }
+
+.gallery { width: 100%; height: 280px; position: relative; }
+.gallery img { width: 100%; height: 100%; object-fit: cover; }
+
+.gallery-nav { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; pointer-events: none; }
+.gbtn { pointer-events: auto; width: 40px; height: 40px; border: none; border-radius: 10px; background: rgba(255,255,255,0.95); cursor: pointer; font-weight: 900; font-size: 20px; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 24px rgba(0,0,0,0.25); transition: all 0.3s; }
+.gbtn:hover { background: var(--primary); color: var(--white); transform: scale(1.1); }
+
+.gallery-dots { position: absolute; left: 16px; bottom: 14px; display: flex; gap: 6px; background: rgba(0,0,0,0.5); backdrop-filter: blur(12px); padding: 8px 12px; border-radius: 12px; }
+.dot { width: 7px; height: 7px; border-radius: 999px; background: rgba(255,255,255,0.4); transition: all 0.3s; cursor: pointer; }
+.dot:hover { background: rgba(255,255,255,0.7); }
+.dot.active { background: var(--primary); width: 22px; }
+
+.video-panel {
+  width: 100%;
+  height: 280px;
+  background: #000;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+.video-panel video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.project-modal-body { padding: 22px 20px; }
+.pm-title { font-size: 22px; font-weight: 900; color: var(--dark); line-height: 1.2; }
+.pm-sub { margin-top: 10px; font-size: 14px; font-weight: 700; color: var(--gray-600); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.pm-sub span { color: var(--primary); }
+
+.pm-company-tag {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: rgba(255,107,53,0.1);
+  border: 1.5px solid rgba(255,107,53,0.35);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--primary);
+  margin-top: 10px;
+  width: 100%;
+  box-sizing: border-box;
+  word-break: break-word;
+  white-space: normal;
+  line-height: 1.6;
+  overflow: visible;
+  min-width: 0;
+  flex-shrink: 0;
+}
+
+.pm-company-tag .tag-icon {
+  font-size: 15px;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.pm-company-tag .tag-text {
+  flex: 1;
+  min-width: 0;
+  word-break: break-word;
+  white-space: normal;
+}
+
+.pm-grid { margin-top: 18px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pm-card { background: linear-gradient(135deg, var(--gray-100) 0%, #fafafa 100%); border-radius: 12px; padding: 14px; border: 2px solid var(--gray-200); transition: all 0.3s; }
+.pm-card:hover { border-color: var(--primary); transform: translateY(-2px); }
+.pm-label { font-size: 10px; color: var(--gray-600); font-weight: 900; text-transform: uppercase; letter-spacing: 0.8px; }
+.pm-val { margin-top: 6px; font-size: 16px; color: var(--dark); font-weight: 900; }
+.pm-desc { margin-top: 18px; color: var(--gray-600); line-height: 1.7; font-weight: 500; font-size: 14px; padding: 16px; background: linear-gradient(135deg, rgba(255,107,53,0.03) 0%, rgba(255,107,53,0.06) 100%); border-radius: 12px; border-left: 4px solid var(--primary); }
+
+.pm-areas {
+  margin-top: 14px;
+  background: var(--gray-100);
+  border-radius: 10px;
+  padding: 12px;
+  border: 1px solid var(--gray-200);
+}
+.pm-areas-title { font-size: 10px; font-weight: 900; color: var(--gray-600); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 8px; }
+.pm-area-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--gray-200);
+  font-size: 12px;
+}
+.pm-area-item:last-child { border-bottom: none; }
+.pm-area-name { font-weight: 700; color: var(--dark); }
+.pm-area-size { color: var(--gray-600); font-weight: 600; }
+
+.contact-buttons { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.contact-btn { flex: 1; min-width: 120px; padding: 14px; border-radius: 12px; border: none; cursor: pointer; font-weight: 800; font-size: 13px; display: flex; align-items: center; justify-content: center; gap: 8px; transition: all 0.3s; font-family: 'Outfit', sans-serif; }
+.contact-btn.call { background: linear-gradient(135deg, var(--secondary) 0%, var(--secondary-light) 100%); color: var(--white); }
+.contact-btn.whatsapp { background: linear-gradient(135deg, #25D366 0%, #1EBE5A 100%); color: var(--white); }
+.contact-btn.goto { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%); color: var(--white); }
+.contact-btn:hover { transform: translateY(-3px); box-shadow: 0 8px 28px rgba(0,0,0,0.25); }
+
+/* ─── Bottom Badge & List View Pill ─── */
+.bottom-badge {
+  position: fixed;
+  left: 24px; bottom: 24px;
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(12px);
+  border-radius: 14px;
+  padding: 11px 18px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.16);
+  font-weight: 800;
+  color: var(--dark);
+  font-size: 14px;
+  border: 2px solid var(--gray-200);
+  opacity: 0;
+  pointer-events: none;
+  white-space: nowrap;
+}
+.bottom-badge span { color: var(--primary); font-weight: 900; }
+
+.list-view-pill {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(12px);
+  border-radius: 10px;
+  padding: 10px 20px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.14);
+  font-weight: 700;
+  color: var(--primary);
+  font-size: 13px;
+  display: flex; align-items: center; gap: 6px;
+  cursor: pointer;
+  border: 1.5px solid var(--primary);
+  transition: all 0.3s;
+  opacity: 0;
+  will-change: transform;
+  white-space: nowrap;
+  width: auto !important;
+}
+.list-view-pill:hover { transform: translateX(-50%) translateY(-4px); background: var(--primary); color: var(--white); }
+
+/* ─── City Labels ─── */
+.city-label {
+  background: rgba(255,255,255,0.95);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid var(--primary);
+  color: var(--primary);
+  border-radius: 7px;
+  padding: 4px 9px;
+  font-weight: 700; font-size: 10px;
+  box-shadow: 0 3px 10px rgba(255,107,53,0.15);
+  display: inline-flex; align-items: center; gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.3s;
+  font-family: 'Outfit', sans-serif;
+}
+.city-label:hover { transform: translateY(-2px) scale(1.04); box-shadow: 0 6px 18px rgba(255,107,53,0.28); }
+.city-label.selected { background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%); color: var(--white); }
+
+.city-count { background: var(--primary); color: var(--white); border-radius: 5px; padding: 2px 6px; font-size: 9px; font-weight: 900; min-width: 18px; text-align: center; }
+.city-label.selected .city-count { background: var(--white); color: var(--primary); }
+
+/* ─── Combined Compound Marker ─── */
+.cmpd-icon-wrap {
+  background: none !important;
+  border: none !important;
+  overflow: visible !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.cmpd-marker {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  width: max-content;
+  pointer-events: auto;
+  transition: transform 0.18s ease;
+  padding-bottom: 9px;
+}
+
+.cmpd-marker:hover { transform: translate(-50%, -100%) translateY(-3px); }
+
+.cmpd-label {
+  background: rgba(255, 255, 255, 0.97);
+  border: 1.5px solid var(--primary);
+  border-radius: 8px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dark);
+  white-space: nowrap;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.18s ease;
+  position: relative;
+  z-index: 1;
+}
+.cmpd-marker:hover .cmpd-label {
+  background: var(--primary);
+  color: var(--white);
+  box-shadow: 0 4px 16px rgba(255, 107, 53, 0.35);
+}
+.cmpd-label.selected {
+  background: var(--secondary);
+  color: var(--white);
+  border-color: var(--primary);
+  box-shadow: 0 4px 16px rgba(0, 78, 137, 0.4);
+}
+
+.cmpd-pin {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  border: 3px solid var(--white);
+  box-shadow: 0 4px 14px rgba(255, 107, 53, 0.45);
+  position: relative;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+  flex-shrink: 0;
+}
+.cmpd-marker:hover .cmpd-pin {
+  transform: scale(1.18);
+  box-shadow: 0 6px 18px rgba(255, 107, 53, 0.55);
+}
+
+.cmpd-pin::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  transform: translateX(-50%);
+  width: 0; height: 0;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 9px solid var(--primary-dark);
+}
+
+.cmpd-pin.selected {
+  background: linear-gradient(135deg, var(--secondary) 0%, var(--secondary-light) 100%);
+  box-shadow: 0 4px 16px rgba(0, 78, 137, 0.5);
+  animation: pinPulse 1.5s ease-in-out infinite;
+}
+.cmpd-pin.selected::after { border-top-color: var(--secondary-light); }
+.cmpd-marker:hover .cmpd-pin.selected { animation: none; }
+
+@keyframes pinPulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.15); }
+}
+
+.cmpd-marker.cluster-mode { gap: 0; padding-bottom: 9px; }
+
+.cluster-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  border: 3px solid var(--white);
+  box-shadow: 0 4px 14px rgba(255,107,53,0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--white);
+  font-size: 12px;
+  font-weight: 900;
+  font-family: 'Outfit', sans-serif;
+  transition: transform 0.2s;
+}
+.cluster-icon:hover { transform: scale(1.15); }
+
+.marker-cluster { display: none !important; }
+.leaflet-cluster-anim .leaflet-marker-icon,
+.leaflet-cluster-anim .leaflet-marker-shadow { transition: left 0.3s ease-out, top 0.3s ease-out !important; }
+
+.leaflet-tooltip.mytip {
+  background: rgba(255,255,255,0.97);
+  backdrop-filter: blur(12px);
+  border: 1.5px solid var(--primary);
+  border-radius: 8px;
+  padding: 4px 10px;
+  color: var(--dark);
+  box-shadow: 0 3px 12px rgba(255,107,53,0.18);
+  font-weight: 700; font-size: 11px;
+  font-family: 'Outfit', sans-serif;
+  white-space: nowrap;
+  z-index: 760 !important;
+}
+.leaflet-tooltip.mytip::before { display: none !important; }
+
+.leaflet-tile { transition: opacity 0.3s ease !important; }
+.leaflet-fade-anim .leaflet-tile,
+.leaflet-fade-anim .leaflet-popup { transition: opacity 0.3s linear !important; }
+.leaflet-zoom-anim .leaflet-zoom-animated { transition: transform 0.35s cubic-bezier(0.4, 0, 0.2, 1) !important; }
+.leaflet-pan-anim .leaflet-tile-container { transition: none !important; }
+.leaflet-marker-icon { transition: opacity 0.25s ease, transform 0.25s cubic-bezier(0.34,1.56,0.64,1) !important; }
+.leaflet-interactive { transition: fill-opacity 0.3s ease, stroke-opacity 0.3s ease !important; }
+
+.leaflet-control-attribution { display: none !important; }
+
+.leaflet-control-container {
+  position: fixed !important;
+  z-index: 10000 !important;
+  bottom: 0 !important;
+  right: 0 !important;
+  top: auto !important;
+  left: auto !important;
+  pointer-events: none;
+}
+.leaflet-control-container * { pointer-events: auto; }
+
+.leaflet-top, .leaflet-bottom { z-index: 10000 !important; }
+.leaflet-left, .leaflet-right { z-index: 10000 !important; }
+.leaflet-control { z-index: 10000 !important; }
+
+.leaflet-bottom.leaflet-right {
+  position: fixed !important;
+  bottom: 70px !important;
+  right: 20px !important;
+  z-index: 10000 !important;
+}
+
+.leaflet-control-zoom {
+  box-shadow: 0 4px 16px rgba(0,0,0,0.2) !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+  border: none !important;
+}
+.leaflet-control-zoom a {
+  width: 36px !important;
+  height: 36px !important;
+  line-height: 36px !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  background: rgba(255,255,255,0.97) !important;
+  color: #1a1a2e !important;
+  transition: background 0.2s !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+.leaflet-control-zoom a:hover { background: var(--primary) !important; color: white !important; }
+
+/* ─── Earth Intro ─── */
+.earth-intro {
+  position: fixed; inset: 0; z-index: 9999;
+  background: linear-gradient(135deg, #0a1929 0%, #1e3c72 50%, #2a5298 100%);
+  display: flex; align-items: center; justify-content: center;
+  animation: introFadeOut 1s ease-out 3.5s forwards;
+}
+@keyframes introFadeOut { to { opacity: 0; pointer-events: none; } }
+
+.earth-container {
+  position: relative;
+  width: min(450px, 90vw); height: min(450px, 90vw);
+  animation: zoomToEgypt 3.5s ease-in-out forwards;
+}
+@keyframes zoomToEgypt {
+  0% { transform: scale(1) rotate(0deg); opacity: 1; }
+  60% { transform: scale(1.1) rotate(10deg); opacity: 1; }
+  100% { transform: scale(25) rotate(45deg) translate(-15%, -15%); opacity: 0; }
+}
+
+.earth {
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 30% 30%, rgba(255,255,255,0.25) 0%, transparent 50%),
+    radial-gradient(circle at 70% 70%, rgba(0,0,0,0.35) 0%, transparent 60%),
+    linear-gradient(135deg, #1e4b8c 0%, #2a5caa 30%, #4a8de3 70%, #6bb6ff 100%);
+  position: relative; overflow: hidden;
+  box-shadow: inset -60px -60px 120px rgba(0,0,0,0.45), inset 40px 40px 80px rgba(255,255,255,0.2), 0 0 140px rgba(74,144,226,0.7);
+  animation: earthSpin 25s linear infinite;
+}
+@keyframes earthSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+
+.continent { position: absolute; background: rgba(80,200,120,0.1); border: 2px solid rgba(80,200,120,0.6); border-radius: 20%; animation: continentFloat 30s ease-in-out infinite; }
+@keyframes continentFloat {
+  0%, 100% { transform: translate(0,0) scale(1); }
+  25% { transform: translate(2px,-2px) scale(1.01); }
+  50% { transform: translate(-1px,1px) scale(0.99); }
+  75% { transform: translate(1px,2px) scale(1.01); }
+}
+
+.continent.africa { top:45%; left:55%; width:20%; height:25%; border-radius:30% 20% 25% 15%; animation-delay:0s; }
+.continent.europe { top:30%; left:52%; width:15%; height:20%; border-radius:25% 15% 20% 10%; animation-delay:-5s; }
+.continent.asia { top:35%; left:65%; width:25%; height:30%; border-radius:20% 25% 15% 20%; animation-delay:-10s; }
+.continent.north-america { top:35%; left:25%; width:20%; height:25%; border-radius:15% 25% 20% 10%; animation-delay:-15s; }
+.continent.south-america { top:55%; left:35%; width:15%; height:20%; border-radius:10% 20% 15% 25%; animation-delay:-20s; }
+.continent.australia { top:60%; left:75%; width:15%; height:15%; border-radius:20% 15% 25% 10%; animation-delay:-25s; }
+.continent.antarctica { bottom:10%; left:40%; width:30%; height:10%; border-radius:10% 10% 25% 25%; animation-delay:-30s; }
+
+.country.egypt { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:70%; height:70%; background:rgba(255,107,53,0.05); border:2px solid rgba(255,107,53,0.7); border-radius:15%; animation:egyptPulse 2s ease-in-out infinite; }
+@keyframes egyptPulse {
+  0%, 100% { transform:translate(-50%,-50%) scale(1); border-color:rgba(255,107,53,0.7); }
+  50% { transform:translate(-50%,-50%) scale(1.1); border-color:rgba(255,107,53,1); }
+}
+
+.country-borders { position:absolute; inset:0; }
+.border-line { position:absolute; background:rgba(255,255,255,0.3); box-shadow:0 0 10px rgba(255,255,255,0.5); }
+.border-line.africa-border { top:45%; left:50%; width:25%; height:1px; transform:rotate(15deg); animation:borderFade 3s ease-in-out infinite; }
+.border-line.europe-border { top:35%; left:55%; width:20%; height:1px; transform:rotate(-10deg); animation:borderFade 3s ease-in-out infinite 0.5s; }
+.border-line.asia-border { top:40%; left:65%; width:30%; height:1px; transform:rotate(25deg); animation:borderFade 3s ease-in-out infinite 1s; }
+.border-line.america-border { top:40%; left:30%; width:25%; height:1px; transform:rotate(-20deg); animation:borderFade 3s ease-in-out infinite 1.5s; }
+@keyframes borderFade { 0%, 100% { opacity:0.3; } 50% { opacity:1; } }
+
+.egypt-marker { position:absolute; top:42%; left:54%; transform:translate(-50%,-50%); z-index:10; }
+.egypt-dot { width:20px; height:20px; background:radial-gradient(circle, rgba(255,107,53,1) 0%, rgba(255,107,53,0.8) 70%, transparent 100%); border-radius:50%; box-shadow:0 0 30px rgba(255,107,53,0.9); position:relative; z-index:4; }
+
+.pulse-ring { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); width:20px; height:20px; border-radius:50%; border:2px solid rgba(255,107,53,0.8); animation:pulseExpand 2s ease-out infinite; }
+.pulse-ring.ring-1 { animation-delay:0s; }
+.pulse-ring.ring-2 { animation-delay:0.5s; }
+.pulse-ring.ring-3 { animation-delay:1s; }
+@keyframes pulseExpand { 0% { width:20px; height:20px; opacity:1; } 100% { width:100px; height:100px; opacity:0; } }
+
+.zoom-lines { position:absolute; inset:0; z-index:5; }
+.zoom-line { position:absolute; top:50%; left:50%; width:0; height:2px; background:linear-gradient(90deg, transparent, rgba(255,255,255,0.8), transparent); transform-origin:left center; animation:zoomOut 1s ease-out forwards; }
+.zoom-line.line-1 { animation-delay:0.5s; }
+.zoom-line.line-2 { animation-delay:1s; }
+.zoom-line.line-3 { animation-delay:1.5s; }
+@keyframes zoomOut { 0% { width:0; opacity:1; } 100% { width:1000px; opacity:0; } }
+
+.earth-text { position:absolute; bottom:-120px; left:50%; transform:translateX(-50%); color:var(--white); font-size:clamp(24px,6vw,38px); font-weight:900; text-align:center; width:100%; }
+.earth-main-title { font-size:clamp(28px,7vw,44px); font-weight:900; margin-bottom:10px; background:linear-gradient(135deg,#FF6B35,#FF8557,#FFD166); -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text; animation:titleGlow 2s ease-in-out infinite; }
+@keyframes titleGlow { 0%,100% { filter:brightness(1); } 50% { filter:brightness(1.2); } }
+.earth-subtitle { font-size:clamp(14px,3.5vw,18px); font-weight:600; opacity:0.85; margin-bottom:20px; color:rgba(255,255,255,0.9); }
+.loading-text { font-size:clamp(12px,3vw,16px); font-weight:500; color:rgba(255,255,255,0.8); margin-bottom:15px; height:20px; transition:opacity 0.3s; }
+.progress-bar { width:80%; height:4px; background:rgba(255,255,255,0.2); border-radius:2px; margin:0 auto; overflow:hidden; }
+.progress-fill { height:100%; width:0%; background:linear-gradient(90deg,#FF6B35,#FF8557); border-radius:2px; animation:progressFill 3.5s linear forwards; }
+@keyframes progressFill { 0% { width:0%; } 100% { width:100%; } }
+
+/* Sidebar close button */
+.sidebar-close-filter {
+  background: rgba(255,255,255,0.15);
+  border: none; width: 28px; height: 28px;
+  border-radius: 50%; cursor: pointer;
+  font-size: 17px; font-weight: 700; color: var(--white);
+  transition: all 0.2s;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.sidebar-close-filter:hover { background: var(--primary); transform: rotate(90deg); }
+
+/* ── COMPANY SELECTION MODAL ── */
+.overlay-backdrop {
+  position: fixed; inset: 0;
+  background: rgba(0,0,0,0.65);
+  backdrop-filter: blur(6px);
+  z-index: 20000;
+  display: flex; align-items: center; justify-content: center;
+}
+
+.company-modal {
+  background: var(--white);
+  border-radius: 24px;
+  padding: 40px;
+  width: min(520px, 90vw);
+  box-shadow: 0 32px 80px rgba(0,0,0,0.4);
+  animation: modalPop 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes modalPop {
+  from { transform: scale(0.8) translateY(20px); opacity: 0; }
+  to { transform: scale(1) translateY(0); opacity: 1; }
+}
+
+.company-modal-title {
+  font-size: 26px; font-weight: 900;
+  color: var(--dark);
+  margin-bottom: 6px;
+  text-align: center;
+}
+.company-modal-sub {
+  font-size: 14px; color: var(--gray-500); font-weight: 500;
+  text-align: center; margin-bottom: 32px;
+}
+
+.company-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.company-card {
+  border: 2.5px solid var(--gray-200);
+  border-radius: 16px;
+  padding: 24px 16px;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  background: var(--white);
+  position: relative;
+  overflow: hidden;
+}
+
+.company-card::before {
+  content: '';
+  position: absolute; inset: 0;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+  opacity: 0; transition: opacity 0.3s;
+  z-index: 0;
+}
+
+.company-card:hover { border-color: var(--primary); transform: translateY(-4px); box-shadow: 0 16px 40px rgba(255,107,53,0.2); }
+.company-card:hover::before { opacity: 0.06; }
+.company-card.selected { border-color: var(--primary); background: linear-gradient(135deg, rgba(255,107,53,0.08) 0%, rgba(255,107,53,0.12) 100%); transform: translateY(-4px); box-shadow: 0 16px 40px rgba(255,107,53,0.25); }
+
+.company-card-logo {
+  width: 64px; height: 64px;
+  border-radius: 16px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px; font-weight: 900;
+  margin: 0 auto 12px;
+  position: relative; z-index: 1;
+  transition: all 0.3s;
+}
+
+.company-card:hover .company-card-logo,
+.company-card.selected .company-card-logo { transform: scale(1.1); }
+
+.company-card-name {
+  font-size: 15px; font-weight: 800;
+  color: var(--dark);
+  position: relative; z-index: 1;
+}
+.company-card-sub {
+  font-size: 11px; color: var(--gray-500); font-weight: 600;
+  margin-top: 4px;
+  position: relative; z-index: 1;
+}
+.company-check {
+  position: absolute; top: 10px; right: 10px;
+  width: 22px; height: 22px;
+  background: var(--primary);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: white; font-size: 12px; font-weight: 900;
+  opacity: 0; transition: all 0.2s;
+}
+.company-card.selected .company-check { opacity: 1; }
+
+.company-modal-confirm {
+  width: 100%;
+  padding: 16px;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  color: white;
+  border: none;
+  border-radius: 14px;
+  font-size: 16px; font-weight: 800;
+  cursor: pointer;
+  font-family: 'Outfit', sans-serif;
+  transition: all 0.3s;
+  box-shadow: 0 8px 24px rgba(255,107,53,0.35);
+}
+.company-modal-confirm:hover { transform: translateY(-2px); box-shadow: 0 12px 32px rgba(255,107,53,0.45); }
+.company-modal-confirm:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+/* ─── Responsive ─── */
+@media (max-width: 768px) {
+  .top-controls {
+    top: 8px !important; left: 8px !important; right: 8px !important;
+    flex-direction: column !important; gap: 6px !important; align-items: stretch !important;
+  }
+
+  .search-container { width: 100% !important; }
+  .search-box { padding: 8px 12px; }
+  .search-box input { font-size: 13px; }
+
+  .right-controls { width: 100%; flex-direction: column; gap: 5px; }
+
+  .filters-container {
+    display: flex !important; flex-direction: row !important; flex-wrap: nowrap !important;
+    gap: 6px !important; overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px 2px 6px; scrollbar-width: none; width: 100%;
+  }
+  .filters-container::-webkit-scrollbar { display: none; }
+  .filter-pill { flex: 0 0 auto; }
+
+  .reset-under-search { width: auto !important; padding: 7px 20px; align-self: flex-start; justify-content: center; }
+
+  .bottom-badge { position: fixed; left: 12px; bottom: 80px; padding: 9px 14px; font-size: 12px; white-space: nowrap; width: auto !important; max-width: calc(50vw - 16px); }
+
+  .list-view-pill { position: fixed !important; left: 50% !important; bottom: 20px !important; transform: translateX(-50%) !important; width: auto !important; padding: 11px 22px; font-size: 13px; margin: 0 !important; text-align: center; justify-content: center; }
+  .list-view-pill:hover { transform: translateX(-50%) translateY(-4px) !important; }
+
+  .filter-panel { overflow-y: auto; }
+  .sidebar { width: 100%; position: fixed; height: 72vh; bottom: 0; top: auto; border-radius: 20px 20px 0 0; animation: slideUp 0.3s ease-out; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .project-modal { width: 100%; height: 100%; top: 0; right: 0; z-index: 900; }
+  .gallery { height: 220px !important; }
+  .video-panel { height: 220px !important; }
+  .contact-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .contact-btn { padding: 12px 8px; font-size: 12px; }
+
+  .company-grid { grid-template-columns: repeat(2, 1fr); }
+
+  .leaflet-bottom.leaflet-right { bottom: 90px !important; right: 12px !important; }
+}
+
+@media (max-width: 480px) {
+  .top-controls { top: 6px !important; left: 6px !important; right: 6px !important; }
+  .filter-pill { padding: 5px 8px; font-size: 11px; }
+  .filter-pill-icon { font-size: 12px; }
+  .project-modal-body { padding: 14px 12px; }
+  .pm-title { font-size: 18px; }
+  .pm-grid { grid-template-columns: 1fr 1fr; gap: 8px; }
+  .pm-card { padding: 10px; }
+  .pm-val { font-size: 14px; }
+  .bottom-badge { max-width: calc(45vw - 12px); font-size: 11px; padding: 8px 12px; }
+}
+
+.leaflet-map-pane .leaflet-pane[style*="z-index: 9000"],
+.leaflet-map-pane .leaflet-pane[style*="z-index:9000"] { z-index: 90000 !important; }
+.leaflet-map-pane .leaflet-pane[style*="z-index: 9100"],
+.leaflet-map-pane .leaflet-pane[style*="z-index:9100"] { z-index: 91000 !important; }
+.leaflet-map-pane .leaflet-pane[style*="z-index: 9200"],
+.leaflet-map-pane .leaflet-pane[style*="z-index:9200"] { z-index: 92000 !important; }
+  </style>
+</head>
+
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+
+const { useEffect, useMemo, useRef, useState, useCallback } = React;
+
+const CURRENT_USER = {
+  role: "admin",
+  name: "Ahmed Hassan",
+  company: null,
+};
+
+const COMPANIES = [
+  {
+    id: "Mint",
+    name: "Mint",
+    emoji: "🌿",
+    color: "#10B981",
+    bgColor: "rgba(16,185,129,0.12)",
+    tagline: "Fresh Living Concepts",
+    areas: ["New Sphinx", "New Zayed", "El Sheikh Zayed"],
+  },
+  {
+    id: "Palmier",
+    name: "Palmier",
+    emoji: "🌴",
+    color: "#F59E0B",
+    bgColor: "rgba(245,158,11,0.12)",
+    tagline: "Luxury Palm Residences",
+    areas: ["6th of October", "6th of October Gardens", "New 6th of October"],
+  },
+  {
+    id: "IGI",
+    name: "IGI",
+    emoji: "🏛️",
+    color: "#6366F1",
+    bgColor: "rgba(99,102,241,0.12)",
+    tagline: "Premium Urban Estates",
+    areas: ["El Sheikh Zayed", "New Zayed", "6th of October"],
+  },
+];
+
+const CITY_DATA = {
+  "6th of October Gardens": {
+    name: "6th of October Gardens",
+    bounds: [
+      [29.94644, 31.09877],[29.95923, 31.06993],[29.95775, 31.05997],
+      [29.97559, 30.99371],[29.94852, 30.95148],[29.91371, 30.93534],
+      [29.87948, 30.86084],[29.83691, 30.90135],[29.89407, 31.00401],
+      [29.87591, 31.04109],[29.85805, 31.03697],[29.84851, 31.05997]
+    ],
+    center: [29.905, 30.975], color: "#4A90E2"
+  },
+  "6th of October": {
+    name: "6th of October",
+    bounds: [
+      [30.036954149210995, 30.95747055848259],[29.944044731000705, 30.809075170746542],
+      [29.879252770349698, 30.861725305446875],[29.91519196915136, 30.936747853548315],
+      [29.952112997846946, 30.95427834288016],[29.976047370082153, 30.99192299778054],
+      [29.97359454586479, 31.00379220477795],[29.97999011343248, 31.006355298258597]
+    ],
+    center: [29.9720, 30.9150], color: "#50C878"
+  },
+  "New 6th of October": {
+    name: "New 6th of October",
+    bounds: [
+      [29.78304, 30.85246],[29.83666, 30.89984],[29.95988, 30.79341],
+      [29.91882, 30.71032],[29.79972, 30.76525],[29.77112, 30.79547],
+      [29.78900, 30.79821],[29.78721, 30.81538],[29.82951, 30.81607],
+      [29.83011, 30.85177]
+    ],
+    center: [29.8550, 30.7950], color: "#9B59B6"
+  },
+  "El Sheikh Zayed": {
+    name: "El Sheikh Zayed",
+    bounds: [
+      [30.00858, 30.98196],[30.00977, 30.98402],[30.00858, 30.99089],
+      [30.04678, 31.05200],[30.08422, 30.99003],[30.08882, 30.97098],
+      [30.08748, 30.96359],[30.07397, 30.94351],[30.07337, 30.94008],
+      [30.07411, 30.93390],[30.06758, 30.93184],[30.06594, 30.93252]
+    ],
+    center: [30.0580, 30.9720], color: "#E74C3C"
+  },
+  "New Zayed": {
+    name: "New Zayed",
+    bounds: [
+      [30.07328376012259, 30.93302316069314],[30.088715863862944, 30.873094104330875],
+      [30.092492174200956, 30.871706550735432],[30.091452712151412, 30.853325400414512],
+      [30.013160031862355, 30.85148835295458],[30.0273718564546, 30.9352810872753],
+      [30.04036150843812, 30.954505323018854],[30.066513979733013, 30.932193709665157]
+    ],
+    center: [30.0540, 30.9050], color: "#F39C12"
+  },
+  "New Sphinx": {
+    name: "New Sphinx",
+    bounds: [
+      [30.06726, 30.85131],[30.08687, 30.85062],[30.08954, 30.84959],
+      [30.09281, 30.85302],[30.09430, 30.87156],[30.12815, 30.87397],
+      [30.19227, 30.78127],[30.22906, 30.73973],[30.23381, 30.70814],
+      [30.19405, 30.67827],[30.18841, 30.67690],[30.17387, 30.67656],
+      [30.16616, 30.67209],[30.13825, 30.67312],[30.11865, 30.69715],
+      [30.10410, 30.70642],[30.07528, 30.71775],[30.06726, 30.73114],
+      [30.06815, 30.85165]
+    ],
+    center: [30.1450, 30.7750], color: "#1ABC9C"
+  }
+};
+
+function getPolygonCenter(bounds) {
+  let latSum = 0, lngSum = 0;
+  bounds.forEach(([lat, lng]) => { latSum += lat; lngSum += lng; });
+  return [latSum / bounds.length, lngSum / bounds.length];
+}
+
+function getPointInPolygonAtIndex(bounds, slotIndex, totalSlots) {
+  const center = getPolygonCenter(bounds);
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  bounds.forEach(([lat, lng]) => {
+    minLat = Math.min(minLat, lat); maxLat = Math.max(maxLat, lat);
+    minLng = Math.min(minLng, lng); maxLng = Math.max(maxLng, lng);
+  });
+  const STEPS = 20;
+  const candidates = [];
+  for (let r = 0; r <= STEPS; r++) {
+    for (let c = 0; c <= STEPS; c++) {
+      const lat = minLat + (r / STEPS) * (maxLat - minLat);
+      const lng = minLng + (c / STEPS) * (maxLng - minLng);
+      if (isPointInPolygon([lat, lng], bounds)) candidates.push([lat, lng]);
+    }
+  }
+  if (candidates.length === 0) {
+    const angle = (slotIndex / Math.max(totalSlots, 1)) * Math.PI * 2;
+    const r = 0.003;
+    return [center[0] + Math.sin(angle) * r, center[1] + Math.cos(angle) * r];
+  }
+  const step = Math.max(1, Math.floor(candidates.length / Math.max(totalSlots, 1)));
+  const picked = candidates[Math.min((slotIndex * step) % candidates.length, candidates.length - 1)];
+  return picked;
+}
+
+function isPointInPolygon(point, polygon) {
+  const [x, y] = point;
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const [xi, yi] = polygon[i];
+    const [xj, yj] = polygon[j];
+    const intersect = ((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+    if (intersect) inside = !inside;
+  }
+  return inside;
+}
+
+function moneyShort(egp) {
+  if (!egp || egp === 0) return "-";
+  const m = egp / 1_000_000;
+  return (m >= 10 ? m.toFixed(0) : m.toFixed(1)) + "M";
+}
+
+function makeProjectPolygon([lat, lng], type, seed) {
+  const baseSize = 0.005;
+  let size = baseSize, complexity = 6;
+  if (type === "Villa" || type === "Townhouse") { size = baseSize * 2.2; complexity = 8; }
+  else if (type === "Duplex" || type === "Penthouse" || type === "Twinhouse") { size = baseSize * 1.6; complexity = 6; }
+  else if (type === "Office" || type === "Clinic") { size = baseSize * 1.1; complexity = 4; }
+  else if (type === "Services Apartment") { size = baseSize * 1.3; complexity = 5; }
+  const points = [];
+  const angleStep = (Math.PI * 2) / complexity;
+  for (let i = 0; i < complexity; i++) {
+    const angle = angleStep * i + (seed * 0.15);
+    const radiusVar = 0.65 + (Math.sin(seed * 2 + i * 1.5) * 0.35);
+    points.push([lat + Math.sin(angle) * size * radiusVar, lng + Math.cos(angle) * size * radiusVar * 1.25]);
+  }
+  return points;
+}
+
+function galleryFor(projectName, seed) {
+  const baseUrls = [
+    "https://images.unsplash.com/photo-1512917774080-9991f1c4c750",
+    "https://images.unsplash.com/photo-1600596542815-ffad4c1539a9",
+    "https://images.unsplash.com/photo-1600607687939-ce8a6c25118c",
+    "https://images.unsplash.com/photo-1600585154340-be6161a56a0c",
+    "https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3",
+    "https://images.unsplash.com/photo-1600047509807-ba8f99d2cdde",
+    "https://images.unsplash.com/photo-1600607687644-c7171b42498b",
+    "https://images.unsplash.com/photo-1558036117-15d82a90b9b1",
+    "https://images.unsplash.com/photo-1600573472556-e636b8e7b8b5",
+    "https://images.unsplash.com/photo-1600607687920-4e2a09cf159d",
+    "https://images.unsplash.com/photo-1613490493576-7fde63acd811",
+    "https://images.unsplash.com/photo-1560518883-ce09059eeffa",
+  ];
+  const start = Math.floor(seed * 53) % baseUrls.length;
+  const selectedUrls = [];
+  for (let i = 0; i < 4; i++) {
+    const idx = (start + i * 3) % baseUrls.length;
+    selectedUrls.push(`${baseUrls[idx]}?w=900&h=600&fit=crop&crop=entropy&q=80&auto=format`);
+  }
+  return selectedUrls;
+}
+
+function getVideoFilename(compoundName) {
+  return "video1.mp4";
+}
+
+const MASTERPLAN_IMAGES = {
+  "ivy": "ivymasterplan.png",
+  "badya": "masterplan1.png",
+  "o west": "masterplan2.png",
+  "mountain view icity": "masterplan3.png",
+  "solana": "masterplan4.png",
+  "zed": "masterplan5.png",
+  "sun capital": "masterplan6.png",
+  "kayan": "masterplan7.png",
+  "hills of one": "masterplan8.png",
+  "verde": "masterplan9.png",
+  "ever": "masterplan10.png",
+  "westdays": "masterplan11.png",
+  "golf solimania": "masterplan12.png",
+  "botanica": "masterplan13.png",
+};
+
+function getMasterplanImage(compoundName) {
+  const key = compoundName.toLowerCase().trim();
+  for (const [pattern, url] of Object.entries(MASTERPLAN_IMAGES)) {
+    if (key.includes(pattern)) return url;
+  }
+  return null;
+}
+
+const RAW_DATA = `Ever,Cred,6th of October,Office,115,13540906,2029
+Ever,Cred,6th of October,Office,245,30500637,2029
+Ever,Cred,6th of October,Clinic,66,15359234,2029
+Ever,Cred,6th of October,Apartment,196,17321956,2029
+O West,Orascom,6th of October,Office,125,9500000,2028
+O West,Orascom,6th of October,Apartment,145,11200000,2029
+Mountain View iCity,Mountain View,6th of October,Apartment,165,14797961,2026
+Mountain View iCity,Mountain View,6th of October,Duplex,235,25152857,2026
+Kayan,Badreldin,6th of October,Apartment,130,8945307,2025
+Westdays,il Cazar,6th of October,Apartment,120,6000000,2029
+Westdays,il Cazar,6th of October,Penthouse,130,10190740,2029
+ZED,Ora Developers,El Sheikh Zayed,Apartment,180,15715000,2029
+ZED,Ora Developers,El Sheikh Zayed,Apartment,220,25690000,2029
+Kite Complex,Kite,El Sheikh Zayed,Office,95,9200000,2027
+Kite Complex,Kite,El Sheikh Zayed,Office,185,26500000,2027
+barcelo hotel,barcelo hotel,El Sheikh Zayed,Services Apartment,42,5000000,2026
+intercontental,intercontental,El Sheikh Zayed,Services Apartment,252,39235000,2026
+Solana,Ora Developers,New Zayed,Villa,285,29361000,2029
+Solana,Ora Developers,New Zayed,Townhouse,215,45000000,2029
+Solana,Ora Developers,New Zayed,Twinhouse,195,35000000,2029
+Hills of One,People & Places,New Zayed,Apartment,145,13160000,2029
+Verde,Verde Dev,New Zayed,Apartment,165,10400000,2028
+Verde,Verde Dev,New Zayed,Penthouse,195,20900000,2028
+Golf Solimania,Solimania,New Sphinx,Villa,245,12500000,2027
+Golf Solimania,Solimania,New Sphinx,Townhouse,185,25000000,2027
+Botanica,Botanica Dev,New Sphinx,Apartment,145,7100000,2026
+Botanica,Botanica Dev,New Sphinx,Duplex,185,16500000,2026
+IVY,IVY Dev,New Sphinx,Apartment,125,5100000,2026
+IVY,IVY Dev,New Sphinx,Apartment,155,12900000,2026
+sun capital,Arabia Holding,6th of October Gardens,Apartment,138,11000000,2026
+sun capital,Arabia Holding,6th of October Gardens,Duplex,185,11500000,2026
+badya,Palm Hills,6th of October Gardens,Apartment,112,10438446,2029
+badya,Palm Hills,6th of October Gardens,Townhouse,191,17935000,2029
+badya,Palm Hills,6th of October Gardens,Villa,276,32406000,2027
+Edge October,Edge Dev,New 6th of October,Apartment,115,3900000,2027
+Edge October,Edge Dev,New 6th of October,Duplex,155,9900000,2027
+Nova Strip,Nova Dev,New 6th of October,Office,85,6100000,2028
+Nova Strip,Nova Dev,New 6th of October,Clinic,95,17900000,2028`;
+
+const cityCompoundOrder = {};
+RAW_DATA.split('\n').forEach(line => {
+  const parts = line.split(',');
+  const name = parts[0].trim();
+  const location = parts[2].trim();
+  if (!cityCompoundOrder[location]) cityCompoundOrder[location] = [];
+  if (!cityCompoundOrder[location].includes(name)) cityCompoundOrder[location].push(name);
+});
+
+const PROJECTS = RAW_DATA.split('\n').map((line, idx) => {
+  const [name, developer, location, unitType, bua, price, delivery] = line.split(',');
+  const cityData = CITY_DATA[location];
+  if (!cityData) return null;
+  const cityCompounds = cityCompoundOrder[location.trim()] || [];
+  const slotIndex = cityCompounds.indexOf(name.trim());
+  const totalSlots = cityCompounds.length;
+  const [lat, lng] = getPointInPolygonAtIndex(cityData.bounds, slotIndex, totalSlots);
+  const priceNum = parseFloat(price);
+  return {
+    id: idx + 1, name: name.trim(), developer: developer.trim(), city: location.trim(),
+    location: [lat, lng], unitType: unitType.trim(), bua: parseInt(bua),
+    minPrice: priceNum, maxPrice: priceNum * 1.3, deliveryDate: delivery.trim(),
+    description: `Modern ${unitType} in ${name}, developed by ${developer}. Located in prime ${location} area with excellent connectivity and amenities.`,
+    images: galleryFor(name, idx),
+    projectBounds: makeProjectPolygon([lat, lng], unitType, idx),
+    bedrooms: unitType.includes('Villa') ? 4 : unitType.includes('Apartment') ? 2 : 0,
+    bathrooms: unitType.includes('Villa') ? 3 : unitType.includes('Apartment') ? 2 : 1,
+    hasGarden: unitType.includes('Villa') || unitType.includes('Townhouse'),
+    hasRoof: unitType.includes('Penthouse') || unitType.includes('Villa'),
+    hasPool: unitType.includes('Villa') || unitType.includes('Townhouse'),
+    hasGarage: true, paymentPlans: ["Cash", "Installments"]
+  };
+}).filter(Boolean);
+
+const COMPOUNDS = [];
+const compoundMap = new Map();
+PROJECTS.forEach(project => {
+  const key = `${project.name}-${project.city}`;
+  if (!compoundMap.has(key)) {
+    const cp = PROJECTS.filter(p => p.name === project.name && p.city === project.city);
+    compoundMap.set(key, {
+      id: COMPOUNDS.length + 1, name: project.name, developer: project.developer,
+      city: project.city, location: project.location,
+      unitTypes: [...new Set(cp.map(p => p.unitType))],
+      bua: cp[0].bua,
+      minPrice: Math.min(...cp.map(p => p.minPrice)),
+      maxPrice: Math.max(...cp.map(p => p.maxPrice)),
+      deliveryDate: project.deliveryDate, units: cp.length,
+      bedrooms: project.bedrooms, bathrooms: project.bathrooms,
+      hasGarden: project.hasGarden, hasRoof: project.hasRoof,
+      hasPool: project.hasPool, hasGarage: project.hasGarage,
+      paymentPlans: project.paymentPlans, description: project.description,
+      images: project.images, projectBounds: project.projectBounds,
+      areaVariants: [...new Set(cp.map(p => p.bua))].sort((a,b)=>a-b),
+    });
+    COMPOUNDS.push(compoundMap.get(key));
+  }
+});
+
+function countProjectsByCity(projects) {
+  const map = {};
+  projects.forEach(p => { map[p.city] = (map[p.city] || 0) + 1; });
+  return map;
+}
+
+function getMarkerLocation(compound) {
+  return getMasterplanImage(compound.name)
+    ? getPolygonCenter(compound.projectBounds)
+    : compound.location;
+}
+
+function addMasterplanLayer(map, compounds) {
+  const mapContainer = map.getContainer();
+  const ns = 'http://www.w3.org/2000/svg';
+  const xlinkNs = 'http://www.w3.org/1999/xlink';
+
+  const svg = document.createElementNS(ns, 'svg');
+  svg.setAttribute('xmlns', ns);
+  svg.style.cssText = [
+    'position:absolute','top:0','left:0','width:100%','height:100%',
+    'pointer-events:none','z-index:420','overflow:hidden'
+  ].join(';');
+  mapContainer.appendChild(svg);
+
+  const defs = document.createElementNS(ns, 'defs');
+  svg.appendChild(defs);
+
+  const entries = [];
+  let clipSeq = 0;
+
+  compounds.forEach(compound => {
+    const url = getMasterplanImage(compound.name);
+    if (!url) return;
+    const clipId = `mpclip_${++clipSeq}`;
+    const clipPath = document.createElementNS(ns, 'clipPath');
+    clipPath.setAttribute('id', clipId);
+    const clipPoly = document.createElementNS(ns, 'polygon');
+    clipPath.appendChild(clipPoly);
+    defs.appendChild(clipPath);
+    const image = document.createElementNS(ns, 'image');
+    image.setAttributeNS(xlinkNs, 'href', url);
+    image.setAttribute('preserveAspectRatio', 'xMidYMid slice');
+    image.setAttribute('clip-path', `url(#${clipId})`);
+    image.setAttribute('opacity', '0.88');
+    svg.appendChild(image);
+    entries.push({ compound, clipPoly, image });
+  });
+
+  function update() {
+    const mapSize = map.getSize();
+    svg.setAttribute('width', mapSize.x);
+    svg.setAttribute('height', mapSize.y);
+    entries.forEach(({ compound, clipPoly, image }) => {
+      const poly = compound.projectBounds;
+      const pxPts = poly.map(([lat, lng]) => map.latLngToContainerPoint(L.latLng(lat, lng)));
+      clipPoly.setAttribute('points', pxPts.map(p => `${p.x},${p.y}`).join(' '));
+      const xs = pxPts.map(p => p.x), ys = pxPts.map(p => p.y);
+      const minX = Math.min(...xs), minY = Math.min(...ys);
+      image.setAttribute('x', minX);
+      image.setAttribute('y', minY);
+      image.setAttribute('width', Math.max(...xs) - minX);
+      image.setAttribute('height', Math.max(...ys) - minY);
+    });
+  }
+
+  map.on('move zoom viewreset zoomend moveend', update);
+  update();
+
+  return {
+    setVisible(v) { svg.style.display = v ? '' : 'none'; },
+    update,
+    remove() {
+      map.off('move zoom viewreset zoomend moveend', update);
+      if (svg.parentNode) svg.parentNode.removeChild(svg);
+    }
+  };
+}
+
+const PRICE_OPTIONS = [
+  500000,1000000,1500000,2000000,2500000,3000000,3500000,4000000,
+  5000000,6000000,7000000,8000000,9000000,10000000,15000000,20000000,
+  25000000,30000000,40000000
+];
+
+/* ── COMPANY SELECTION MODAL ── */
+function CompanySelectModal({ onSelect }) {
+  const [selected, setSelected] = useState(null);
+  return (
+    <div className="overlay-backdrop">
+      <div className="company-modal">
+        <div className="company-modal-title">🏢 Select a Company</div>
+        <div className="company-modal-sub">Choose the company whose projects you want to explore on the map</div>
+        <div className="company-grid">
+          {COMPANIES.map(co => (
+            <div key={co.id} className={`company-card ${selected === co.id ? "selected" : ""}`} onClick={() => setSelected(co.id)}>
+              <div className="company-check">✓</div>
+              <div className="company-card-logo" style={{ background: co.bgColor, color: co.color }}>{co.emoji}</div>
+              <div className="company-card-name" style={{ color: selected === co.id ? co.color : undefined }}>{co.name}</div>
+              <div className="company-card-sub">{co.tagline}</div>
+            </div>
+          ))}
+        </div>
+        <button className="company-modal-confirm" disabled={!selected} onClick={() => selected && onSelect(selected)}>
+          {selected ? `Explore ${selected} Projects →` : "Select a Company"}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/* ── PROJECT MODAL ── */
+function ProjectModal({ project, onClose, company }) {
+  const [idx, setIdx] = useState(0);
+  const [activeTab, setActiveTab] = useState("photos");
+  const videoFile = getVideoFilename(project.name);
+  useEffect(() => { setIdx(0); setActiveTab("photos"); }, [project?.id]);
+
+  return (
+    <div className="project-modal">
+      <button className="project-modal-close" onClick={onClose}>×</button>
+      <div className="modal-tabs">
+        <button className={`modal-tab ${activeTab === "photos" ? "active" : ""}`} onClick={() => setActiveTab("photos")}>🖼️ Photos</button>
+        <button className={`modal-tab ${activeTab === "video" ? "active" : ""}`} onClick={() => setActiveTab("video")}>🎬 Video</button>
+      </div>
+      {activeTab === "photos" ? (
+        <div className="gallery" style={{ height: 260 }}>
+          <img key={idx} src={project.images[idx]} alt={project.name} onError={e => { e.target.src = 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=900&h=600&fit=crop&q=80'; }} />
+          <div className="gallery-nav">
+            <button className="gbtn" onClick={() => setIdx(i => (i - 1 + project.images.length) % project.images.length)}>‹</button>
+            <button className="gbtn" onClick={() => setIdx(i => (i + 1) % project.images.length)}>›</button>
+          </div>
+          <div className="gallery-dots">
+            {project.images.map((_, i) => <div key={i} className={`dot ${i === idx ? "active" : ""}`} onClick={() => setIdx(i)} />)}
+          </div>
+        </div>
+      ) : (
+        <div className="video-panel" style={{ height: 260 }}>
+          <video key={project.id} controls style={{ width: '100%', height: '100%', objectFit: 'cover', background: '#000' }}>
+            <source src={videoFile} type="video/mp4" />
+            Your browser does not support the video tag.
+          </video>
+        </div>
+      )}
+      <div className="project-modal-body">
+        <div className="pm-title">{project.name}</div>
+        {company && (
+          <div className="pm-company-tag">
+            <span className="tag-icon">🏢</span>
+            <span className="tag-text">{company.name} · {company.tagline}</span>
+          </div>
+        )}
+        <div className="pm-sub"><span>📍 {project.city}</span> • {project.developer}</div>
+        <div className="pm-grid">
+          <div className="pm-card"><div className="pm-label">Starting Price</div><div className="pm-val" style={{ color: 'var(--success)' }}>{moneyShort(project.minPrice)} EGP</div></div>
+          <div className="pm-card"><div className="pm-label">Max Price</div><div className="pm-val" style={{ color: 'var(--danger)' }}>{moneyShort(project.maxPrice)} EGP</div></div>
+          <div className="pm-card"><div className="pm-label">Delivery</div><div className="pm-val">{project.deliveryDate}</div></div>
+          <div className="pm-card"><div className="pm-label">Built-up Area</div><div className="pm-val">{project.bua} m²</div></div>
+        </div>
+        {project.areaVariants && project.areaVariants.length > 1 && (
+          <div className="pm-areas">
+            <div className="pm-areas-title">Available Areas</div>
+            {project.areaVariants.map((sz, i) => (
+              <div key={i} className="pm-area-item"><span className="pm-area-name">Option {i + 1}</span><span className="pm-area-size">{sz} m²</span></div>
+            ))}
+          </div>
+        )}
+        <div className="pm-desc">{project.description}</div>
+        <div className="pm-grid" style={{ marginTop: 14 }}>
+          <div className="pm-card"><div className="pm-label">Unit Types</div><div className="pm-val" style={{ fontSize: 12, lineHeight: 1.4 }}>{project.unitTypes.join(", ")}</div></div>
+          <div className="pm-card"><div className="pm-label">Bedrooms</div><div className="pm-val">{project.bedrooms || "-"}</div></div>
+          <div className="pm-card"><div className="pm-label">Bathrooms</div><div className="pm-val">{project.bathrooms || "-"}</div></div>
+          <div className="pm-card"><div className="pm-label">Amenities</div><div className="pm-val" style={{ fontSize: 12 }}>{[project.hasGarden && "Garden", project.hasRoof && "Roof", project.hasPool && "Pool", project.hasGarage && "Garage"].filter(Boolean).join(", ") || "-"}</div></div>
+        </div>
+        <div className="contact-buttons">
+          <button className="contact-btn call">📞 Call Now</button>
+          <button className="contact-btn whatsapp">💬 WhatsApp</button>
+          <button className="contact-btn goto" style={{ flexBasis: '100%' }} onClick={() => window.location.href = 'masterplans.html'}>🗺️ Go To Masterplans</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ── SIDEBAR ── */
+function Sidebar({ title, subtitle, projects, selectedProject, onProjectClick, onClose }) {
+  return (
+    <div className="sidebar">
+      <div className="sidebar-header">
+        <div>
+          <div className="sidebar-title">{title}</div>
+          <div className="sidebar-subtitle">{subtitle}</div>
+        </div>
+        <button className="sidebar-close-filter" onClick={onClose}>×</button>
+      </div>
+      <div className="sidebar-content">
+        {projects.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '40px 20px', color: 'var(--gray-500)' }}>
+            <div style={{ fontSize: '44px', marginBottom: '14px' }}>🏢</div>
+            <div style={{ fontSize: '15px', fontWeight: '700', marginBottom: '6px' }}>No compounds found</div>
+            <div style={{ fontSize: '13px' }}>Try adjusting your filters</div>
+          </div>
+        ) : projects.map(p => (
+          <div key={p.id} className={`project-row ${selectedProject?.id === p.id ? "selected" : ""}`} onClick={() => onProjectClick(p)}>
+            <div className="thumb"><img src={p.images[0]} alt={p.name} loading="lazy" onError={e => { e.target.src = 'https://images.unsplash.com/photo-1512917774080-9991f1c4c750?w=900&h=600&fit=crop&q=80'; }} /></div>
+            <div className="project-meta">
+              <div className="project-name">{p.name}</div>
+              <div className="project-dev">{p.developer}</div>
+            </div>
+            <div className="project-price">{moneyShort(p.minPrice)}<span>Starting</span></div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/* ── FILTER PANELS ── */
+function PriceFilterPanel({ filters, setFilters, onClose, onClear, position }) {
+  const ps = position?.isMobile ? { position:"fixed",left:"10px",right:"10px",width:"auto",maxHeight:"75vh",overflowY:"auto",zIndex:1200,borderRadius:"12px" } : { position:"fixed",left:`${position.left}px`,top:`${position.top}px`,width:"310px",zIndex:1200 };
+  const chg = (type, value) => setFilters(prev => { const n={...prev}; if(type==='min'){n.priceMin=value;if(n.priceMax&&Number(value)>Number(n.priceMax))n.priceMax=value;}else{n.priceMax=value;if(n.priceMin&&Number(value)<Number(n.priceMin))n.priceMin=value;} return n; });
+  return (
+    <div className="filter-panel" style={ps}>
+      <div className="filter-header"><div className="filter-title">Price Range</div><button className="close-filter" onClick={onClose}>×</button></div>
+      <div className="filter-content">
+        <div className="filter-section">
+          <div className="filter-section-title">Price (EGP){(filters.priceMin||filters.priceMax)&&<span className="filter-section-count">Set</span>}</div>
+          <div className="price-inputs">
+            <div className="input-wrapper"><label>Min Price</label>
+              <select className="filter-input" value={filters.priceMin} onChange={e=>chg('min',e.target.value)}>
+                <option value="">No minimum</option>{PRICE_OPTIONS.map(p=><option key={p} value={p}>{(p/1e6).toFixed(1)}M EGP</option>)}
+              </select></div>
+            <div className="input-wrapper"><label>Max Price</label>
+              <select className="filter-input" value={filters.priceMax} onChange={e=>chg('max',e.target.value)}>
+                <option value="">No maximum</option>{PRICE_OPTIONS.map(p=><option key={p} value={p}>{(p/1e6).toFixed(1)}M EGP</option>)}
+              </select></div>
+          </div>
+          <div className="quick-presets">
+            <button className="preset-btn" onClick={()=>setFilters(p=>({...p,priceMin:"500000",priceMax:"5000000"}))}>0.5-5M</button>
+            <button className="preset-btn" onClick={()=>setFilters(p=>({...p,priceMin:"5000000",priceMax:"15000000"}))}>5-15M</button>
+            <button className="preset-btn" onClick={()=>setFilters(p=>({...p,priceMin:"15000000",priceMax:""}))}>15M+</button>
+          </div>
+        </div>
+        <div className="filter-actions"><button className="filter-btn clear" onClick={onClear}>Clear</button><button className="filter-btn apply" onClick={onClose}>Apply</button></div>
+      </div>
+    </div>
+  );
+}
+
+function DeliveryFilterPanel({ filters, toggleSet, onClose, onClear, position }) {
+  const ps = position?.isMobile ? { position:"fixed",left:"10px",right:"10px",width:"auto",maxHeight:"75vh",overflowY:"auto",zIndex:1200,borderRadius:"12px" } : { position:"fixed",left:`${position.left}px`,top:`${position.top}px`,width:"310px",zIndex:1200 };
+  return (
+    <div className="filter-panel" style={ps}>
+      <div className="filter-header"><div className="filter-title">Delivery Date</div><button className="close-filter" onClick={onClose}>×</button></div>
+      <div className="filter-content">
+        <div className="filter-section">
+          <div className="filter-section-title">Select Years{filters.delivery.size>0&&<span className="filter-section-count">{filters.delivery.size}</span>}</div>
+          <div className="checkbox-grid">
+            {["2025","2026","2027","2028","2029","2030","RTM"].map(y=>(
+              <label key={y} className={`checkbox-item ${filters.delivery.has(y)?"selected":""}`}>
+                <input type="checkbox" className="checkbox-input" checked={filters.delivery.has(y)} onChange={()=>toggleSet("delivery",y)}/>
+                <span className="checkbox-label">{y==="RTM"?"Ready":y}</span>
+              </label>
+            ))}
+          </div>
+        </div>
+        <div className="filter-actions"><button className="filter-btn clear" onClick={onClear}>Clear All</button><button className="filter-btn apply" onClick={onClose}>Apply</button></div>
+      </div>
+    </div>
+  );
+}
+
+function TypesFilterPanel({ filters, toggleSet, onClose, onClear, position }) {
+  const ps = position?.isMobile ? { position:"fixed",left:"10px",right:"10px",width:"auto",maxHeight:"75vh",overflowY:"auto",zIndex:1200,borderRadius:"12px" } : { position:"fixed",left:`${position.left}px`,top:`${position.top}px`,width:"310px",zIndex:1200 };
+  const types = [{value:"Apartment",label:"Apartment"},{value:"Villa",label:"Villa"},{value:"Townhouse",label:"Townhouse"},{value:"Duplex",label:"Duplex"},{value:"Penthouse",label:"Penthouse"},{value:"Twinhouse",label:"Twinhouse"},{value:"Office",label:"Office"},{value:"Clinic",label:"Clinic"},{value:"Services Apartment",label:"Services"}];
+  return (
+    <div className="filter-panel" style={ps}>
+      <div className="filter-header"><div className="filter-title">Property Types</div><button className="close-filter" onClick={onClose}>×</button></div>
+      <div className="filter-content">
+        <div className="filter-section">
+          <div className="filter-section-title">Select Types{filters.types.size>0&&<span className="filter-section-count">{filters.types.size}</span>}</div>
+          <div className="checkbox-grid">{types.map(t=><label key={t.value} className={`checkbox-item ${filters.types.has(t.value)?"selected":""}`}><input type="checkbox" className="checkbox-input" checked={filters.types.has(t.value)} onChange={()=>toggleSet("types",t.value)}/><span className="checkbox-label">{t.label}</span></label>)}</div>
+        </div>
+        <div className="filter-actions"><button className="filter-btn clear" onClick={onClear}>Clear All</button><button className="filter-btn apply" onClick={onClose}>Apply</button></div>
+      </div>
+    </div>
+  );
+}
+
+function MoreFilterPanel({ filters, setFilters, toggleArray, toggleSet, onClose, onClear, position }) {
+  const [exp, setExp] = useState({bb:true,area:false,feat:false});
+  const ps = position?.isMobile ? { position:"fixed",left:"10px",right:"10px",width:"auto",maxHeight:"50vh",overflowY:"auto",zIndex:120000,borderRadius:"12px" } : { position:"fixed",left:`${position.left}px`,top:`${position.top}px`,width:"310px",maxHeight:"65vh",overflowY:"auto",zIndex:1200 };
+  const tog = s => setExp(p=>({...p,[s]:!p[s]}));
+  const aChg = (type,value) => setFilters(prev=>{const n={...prev};if(type==="min"){n.areaMin=value;if(n.areaMax&&Number(value)>Number(n.areaMax))n.areaMax=value;}else{n.areaMax=value;if(n.areaMin&&Number(value)<Number(n.areaMin))n.areaMin=value;}return n;});
+  return (
+    <div className="filter-panel" style={ps}>
+      <div className="filter-header"><div className="filter-title">More Filters</div><button className="close-filter" onClick={onClose}>×</button></div>
+      <div className="filter-content">
+        <div className="filter-section">
+          <div className="filter-section-title" style={{cursor:"pointer"}} onClick={()=>tog("bb")}>
+            <div style={{display:"flex",alignItems:"center",gap:"6px"}}><span>Bedrooms & Bathrooms</span><span style={{fontSize:"11px",color:"var(--gray-500)"}}>{exp.bb?"▲":"▼"}</span></div>
+            {(filters.bedrooms.length>0||filters.bathrooms.length>0)&&<span className="filter-section-count">{filters.bedrooms.length+filters.bathrooms.length}</span>}
+          </div>
+          {exp.bb&&<>
+            <div style={{marginBottom:"10px"}}>
+              <div style={{fontSize:"11px",color:"var(--gray-600)",fontWeight:700,marginBottom:"5px"}}>Bedrooms</div>
+              <div className="checkbox-grid" style={{gridTemplateColumns:"repeat(5,1fr)",gap:"5px"}}>
+                {[1,2,3,4,5].map(n=><label key={n} className={`checkbox-item ${filters.bedrooms.includes(n)?"selected":""}`} style={{padding:"7px 4px"}}><input type="checkbox" className="checkbox-input" checked={filters.bedrooms.includes(n)} onChange={()=>toggleArray("bedrooms",n)}/><span className="checkbox-label" style={{fontSize:"11px"}}>{n}{n===5?"+":" "}</span></label>)}
+              </div>
+            </div>
+            <div>
+              <div style={{fontSize:"11px",color:"var(--gray-600)",fontWeight:700,marginBottom:"5px"}}>Bathrooms</div>
+              <div className="checkbox-grid" style={{gridTemplateColumns:"repeat(5,1fr)",gap:"5px"}}>
+                {[1,2,3,4,5].map(n=><label key={n} className={`checkbox-item ${filters.bathrooms.includes(n)?"selected":""}`} style={{padding:"7px 4px"}}><input type="checkbox" className="checkbox-input" checked={filters.bathrooms.includes(n)} onChange={()=>toggleArray("bathrooms",n)}/><span className="checkbox-label" style={{fontSize:"11px"}}>{n}{n===5?"+":" "}</span></label>)}
+              </div>
+            </div>
+          </>}
+        </div>
+        <div className="filter-section">
+          <div className="filter-section-title" style={{cursor:"pointer"}} onClick={()=>tog("area")}>
+            <div style={{display:"flex",alignItems:"center",gap:"6px"}}><span>Square Meter</span><span style={{fontSize:"11px",color:"var(--gray-500)"}}>{exp.area?"▲":"▼"}</span></div>
+            {(filters.areaMin||filters.areaMax)&&<span className="filter-section-count">Set</span>}
+          </div>
+          {exp.area&&<>
+            <div className="price-inputs">
+              <div className="input-wrapper"><label>Min (m²)</label><select className="filter-input" value={filters.areaMin} onChange={e=>aChg("min",e.target.value)}><option value="">Min</option>{[50,100,150,200,250,300,350,400].map(a=><option key={a} value={a}>{a}m²</option>)}</select></div>
+              <div className="input-wrapper"><label>Max (m²)</label><select className="filter-input" value={filters.areaMax} onChange={e=>aChg("max",e.target.value)}><option value="">Max</option>{[50,100,150,200,250,300,350,400].map(a=><option key={a} value={a}>{a}m²</option>)}</select></div>
+            </div>
+            <div className="quick-presets" style={{marginTop:"8px"}}>
+              {[{l:"50-100m²",mn:50,mx:100},{l:"100-150m²",mn:100,mx:150},{l:"150-200m²",mn:150,mx:200},{l:"200-300m²",mn:200,mx:300},{l:"300m²+",mn:300,mx:""}].map(p=><button key={p.l} className="preset-btn" onClick={()=>setFilters(prev=>({...prev,areaMin:p.mn.toString(),areaMax:p.mx.toString()}))}>{p.l}</button>)}
+            </div>
+          </>}
+        </div>
+        <div className="filter-section">
+          <div className="filter-section-title" style={{cursor:"pointer"}} onClick={()=>tog("feat")}>
+            <div style={{display:"flex",alignItems:"center",gap:"6px"}}><span>Features</span><span style={{fontSize:"11px",color:"var(--gray-500)"}}>{exp.feat?"▲":"▼"}</span></div>
+            {(filters.hasGarden||filters.hasRoof||filters.hasPool||filters.hasGarage)&&<span className="filter-section-count">{[filters.hasGarden,filters.hasRoof,filters.hasPool,filters.hasGarage].filter(Boolean).length}</span>}
+          </div>
+          {exp.feat&&<div className="checkbox-grid" style={{gridTemplateColumns:"repeat(2,1fr)"}}>
+            {[{k:"hasGarden",l:"Garden",i:"🌿"},{k:"hasRoof",l:"Roof",i:"🏠"},{k:"hasPool",l:"Pool",i:"🏊"},{k:"hasGarage",l:"Garage",i:"🚗"}].map(f=><label key={f.k} className={`checkbox-item ${filters[f.k]?"selected":""}`} style={{padding:"8px"}}><input type="checkbox" className="checkbox-input" checked={filters[f.k]} onChange={e=>setFilters(p=>({...p,[f.k]:e.target.checked}))}/><div style={{display:"flex",alignItems:"center",gap:"6px"}}><span>{f.i}</span><span className="checkbox-label" style={{fontSize:"11px"}}>{f.l}</span></div></label>)}
+          </div>}
+        </div>
+        <div className="filter-actions"><button className="filter-btn clear" onClick={onClear}>Clear All</button><button className="filter-btn apply" onClick={onClose}>Apply Filters</button></div>
+      </div>
+    </div>
+  );
+}
+
+/* ── EARTH INTRO ── */
+function EarthIntro() {
+  const [currentText, setCurrentText] = useState(0);
+  const texts = ["Loading...", "Loading real estate data...", "Analyzing properties...", "Ready!"];
+  useEffect(() => { const t = setInterval(() => setCurrentText(p => (p+1)%texts.length), 800); return () => clearInterval(t); }, []);
+  return (
+    <div className="earth-intro">
+      <div className="earth-container">
+        <div className="earth">
+          <div className="continent africa"><div className="country egypt"></div></div>
+          <div className="continent europe"></div><div className="continent asia"></div>
+          <div className="continent north-america"></div><div className="continent south-america"></div>
+          <div className="continent australia"></div><div className="continent antarctica"></div>
+          <div className="country-borders">
+            <div className="border-line africa-border"></div><div className="border-line europe-border"></div>
+            <div className="border-line asia-border"></div><div className="border-line america-border"></div>
+          </div>
+          <div className="egypt-marker">
+            <div className="pulse-ring ring-1"></div><div className="pulse-ring ring-2"></div><div className="pulse-ring ring-3"></div>
+            <div className="egypt-dot"></div>
+          </div>
+        </div>
+        <div className="zoom-lines"><div className="zoom-line line-1"></div><div className="zoom-line line-2"></div><div className="zoom-line line-3"></div></div>
+        <div className="earth-text">
+          <div className="earth-main-title">PROMETHEUS</div>
+          <div className="earth-subtitle">Real Estate Intelligence Platform</div>
+          <div className="loading-text">{texts[currentText]}</div>
+          <div className="progress-bar"><div className="progress-fill"></div></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ══════════════════════════════════════
+   MAIN APP
+══════════════════════════════════════ */
+function App() {
+  const mapRef = useRef(null);
+  const mapInstance = useRef(null);
+  const osmColorRef = useRef(null);
+  const esriSatRef = useRef(null);
+  const esriLabelsRef = useRef(null);
+  const cityPolygonsGroup = useRef(null);
+  const projectPolygonsGroup = useRef(null);
+  const cityLabelsGroup = useRef(null);
+  const clusterGroupRef = useRef(null);
+  const directMarkersRef = useRef(null);
+  const masterplanLayerRef = useRef(null);
+  const selectedMarkerRef = useRef(null);
+
+  const isSales = CURRENT_USER.role === "sales";
+  const isAdminOrDev = CURRENT_USER.role === "admin" || CURRENT_USER.role === "developer";
+
+  const [showEarthIntro, setShowEarthIntro] = useState(true);
+  const [showCompanyModal, setShowCompanyModal] = useState(false);
+  const [activeCompany, setActiveCompany] = useState(isSales ? CURRENT_USER.company : null);
+
+  const [selectedCity, setSelectedCity] = useState(null);
+  const [selectedProject, setSelectedProject] = useState(null);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [activePanel, setActivePanel] = useState(null);
+  const [search, setSearch] = useState("");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [mapZoom, setMapZoom] = useState(10);
+  const [visibleCities, setVisibleCities] = useState(new Set());
+
+  // ── PIN VISIBILITY RULE ──────────────────────────────────────────────────
+  // Pins ONLY appear when:
+  //   1. User has explicitly clicked an area (selectedCity is set), OR
+  //   2. User has manually zoomed in past threshold (zoom >= 13)
+  // They do NOT appear automatically after company selection or flyToBounds.
+  // The showProjects flag is set only by explicit user actions (city click / zoom).
+  const [showProjects, setShowProjects] = useState(false);
+  // ────────────────────────────────────────────────────────────────────────
+
+  const [filters, setFilters] = useState({
+    priceMin: "", priceMax: "",
+    delivery: new Set(), types: new Set(),
+    bedrooms: [], bathrooms: [],
+    areaMin: "", areaMax: "",
+    hasGarden: false, hasRoof: false, hasPool: false, hasGarage: false,
+    paymentPlan: null, downPayment: "", monthlyInstallments: "",
+    installmentsYears: new Set(), finishing: new Set(), saleType: new Set()
+  });
+
+  const cityLabelOffsetsRef = useRef({});
+  const [filterPositions, setFilterPositions] = useState({});
+  const filterRefs = useRef({});
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setShowEarthIntro(false);
+      if (isAdminOrDev) setShowCompanyModal(true);
+    }, 4500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const t = setTimeout(() => setSearchQuery(search), 150);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  useEffect(() => {
+    const updatePositions = () => {
+      const positions = {};
+      Object.keys(filterRefs.current).forEach(key => {
+        const ref = filterRefs.current[key];
+        if (ref) {
+          const rect = ref.getBoundingClientRect();
+          positions[key] = { left: rect.left, top: rect.bottom + window.scrollY + 5, width: rect.width, isMobile: window.innerWidth <= 768 };
+        }
+      });
+      setFilterPositions(positions);
+    };
+    updatePositions();
+    window.addEventListener('resize', updatePositions);
+    window.addEventListener('scroll', updatePositions);
+    return () => { window.removeEventListener('resize', updatePositions); window.removeEventListener('scroll', updatePositions); };
+  }, [activePanel]);
+
+  const hasActiveFilters = useMemo(() => Boolean(
+    filters.priceMin || filters.priceMax ||
+    filters.delivery.size > 0 || filters.types.size > 0 ||
+    filters.bedrooms.length > 0 || filters.bathrooms.length > 0 ||
+    filters.areaMin || filters.areaMax ||
+    filters.hasGarden || filters.hasRoof || filters.hasPool || filters.hasGarage ||
+    filters.paymentPlan || filters.downPayment || filters.monthlyInstallments ||
+    filters.installmentsYears.size > 0 || filters.finishing.size > 0 || filters.saleType.size > 0
+  ), [filters]);
+
+  const hasActiveCriteria = useMemo(() =>
+    hasActiveFilters || Boolean(searchQuery.trim()) || Boolean(activeCompany),
+  [hasActiveFilters, searchQuery, activeCompany]);
+
+  const companyObj = useMemo(() => activeCompany ? COMPANIES.find(c => c.id === activeCompany) : null, [activeCompany]);
+
+  const companyFilteredCompounds = useMemo(() => {
+    if (!activeCompany || !companyObj) return COMPOUNDS;
+    return COMPOUNDS.filter(p => companyObj.areas.includes(p.city));
+  }, [activeCompany, companyObj]);
+
+  const filteredProjects = useMemo(() => {
+    const s = searchQuery.trim().toLowerCase();
+    return companyFilteredCompounds.filter(p => {
+      if (s) { const hay = `${p.name} ${p.city} ${p.unitTypes.join(' ')}`.toLowerCase(); if (!hay.includes(s)) return false; }
+      if (filters.priceMin && p.minPrice < Number(filters.priceMin)) return false;
+      if (filters.priceMax && p.minPrice > Number(filters.priceMax)) return false;
+      if (filters.delivery.size > 0 && !filters.delivery.has(p.deliveryDate)) return false;
+      if (filters.types.size > 0) { if (!p.unitTypes.some(t => filters.types.has(t))) return false; }
+      if (filters.bedrooms.length > 0) { if (!filters.bedrooms.some(n => n === 5 ? p.bedrooms >= 5 : p.bedrooms === n)) return false; }
+      if (filters.bathrooms.length > 0) { if (!filters.bathrooms.some(n => n === 5 ? p.bathrooms >= 5 : p.bathrooms === n)) return false; }
+      if (filters.areaMin && p.bua < Number(filters.areaMin)) return false;
+      if (filters.areaMax && p.bua > Number(filters.areaMax)) return false;
+      if (filters.hasGarden && !p.hasGarden) return false;
+      if (filters.hasRoof && !p.hasRoof) return false;
+      if (filters.hasPool && !p.hasPool) return false;
+      if (filters.hasGarage && !p.hasGarage) return false;
+      if (filters.paymentPlan && !p.paymentPlans.includes(filters.paymentPlan)) return false;
+      return true;
+    });
+  }, [filters, searchQuery, companyFilteredCompounds]);
+
+  const citiesWithMatches = useMemo(() => { const s = new Set(); filteredProjects.forEach(p => s.add(p.city)); return s; }, [filteredProjects]);
+  const cityCounts = useMemo(() => countProjectsByCity(filteredProjects), [filteredProjects]);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (activePanel && !e.target.closest('.filter-panel') && !e.target.closest('.filter-pill')) setActivePanel(null);
+      if (searchFocused && !e.target.closest('.search-box') && !e.target.closest('.search-results')) {
+        setTimeout(() => setSearchFocused(false), 200);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [activePanel, searchFocused]);
+
+  /* ── MAP INIT ── */
+  useEffect(() => {
+    if (mapInstance.current) return;
+
+    mapInstance.current = L.map("map", {
+      zoomControl: false,
+      preferCanvas: true,
+      zoomAnimation: true,
+      fadeAnimation: true,
+      markerZoomAnimation: true,
+      zoomAnimationThreshold: 4
+    }).setView([30.0444, 31.2357], 6);
+
+    L.control.zoom({ position: "bottomright" }).addTo(mapInstance.current);
+
+    osmColorRef.current = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png",
+      { attribution: "", maxZoom: 19, subdomains: 'abcd' }
+    ).addTo(mapInstance.current);
+
+    esriSatRef.current = L.tileLayer("https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}", { attribution: "", maxZoom: 20 });
+    esriLabelsRef.current = L.tileLayer(
+      "https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png",
+      { attribution: "", maxZoom: 20 }
+    );
+
+    cityPolygonsGroup.current = L.layerGroup().addTo(mapInstance.current);
+    projectPolygonsGroup.current = L.layerGroup().addTo(mapInstance.current);
+    cityLabelsGroup.current = L.layerGroup().addTo(mapInstance.current);
+
+    mapInstance.current.createPane('projectMarkerPane');
+    mapInstance.current.getPane('projectMarkerPane').style.zIndex = 9000;
+    mapInstance.current.createPane('selectedMarkerPane');
+    mapInstance.current.getPane('selectedMarkerPane').style.zIndex = 9100;
+    mapInstance.current.getPane('tooltipPane').style.zIndex = 9200;
+
+    clusterGroupRef.current = L.markerClusterGroup({
+      spiderfyOnMaxZoom: true,
+      showCoverageOnHover: false,
+      disableClusteringAtZoom: 13,
+      maxClusterRadius: 60,
+      clusterPane: 'projectMarkerPane',
+      iconCreateFunction: (cluster) => {
+        const count = cluster.getChildCount();
+        return L.divIcon({
+          html: `<div class="cluster-icon"><span>${count}</span></div>`,
+          className: '',
+          iconSize: [36, 36],
+          iconAnchor: [18, 18]
+        });
+      }
+    });
+    mapInstance.current.addLayer(clusterGroupRef.current);
+
+    directMarkersRef.current = L.layerGroup().addTo(mapInstance.current);
+    selectedMarkerRef.current = L.layerGroup().addTo(mapInstance.current);
+
+    masterplanLayerRef.current = addMasterplanLayer(mapInstance.current, COMPOUNDS);
+    masterplanLayerRef.current.setVisible(false);
+
+    const applyZoomStyling = () => {
+      const z = mapInstance.current.getZoom();
+      setMapZoom(z);
+      const useSat = z >= 13;
+      if (useSat) {
+        if (mapInstance.current.hasLayer(osmColorRef.current)) mapInstance.current.removeLayer(osmColorRef.current);
+        if (!mapInstance.current.hasLayer(esriSatRef.current)) mapInstance.current.addLayer(esriSatRef.current);
+        if (!mapInstance.current.hasLayer(esriLabelsRef.current)) mapInstance.current.addLayer(esriLabelsRef.current);
+      } else {
+        if (mapInstance.current.hasLayer(esriSatRef.current)) mapInstance.current.removeLayer(esriSatRef.current);
+        if (mapInstance.current.hasLayer(esriLabelsRef.current)) mapInstance.current.removeLayer(esriLabelsRef.current);
+        if (!mapInstance.current.hasLayer(osmColorRef.current)) mapInstance.current.addLayer(osmColorRef.current);
+      }
+      masterplanLayerRef.current.setVisible(useSat);
+    };
+
+    mapInstance.current.on("zoomend", applyZoomStyling);
+
+    // ── ZOOM HANDLER: pins appear only when user zooms in past threshold ──
+    // mapInstance.current.on("zoomend", () => {
+    //   const z = mapInstance.current.getZoom();
+    //   setMapZoom(z);
+    //   // Show pins if zoomed in enough (user-initiated zoom)
+    //   if (z >= 13) {
+    //     setShowProjects(true);
+    //   } else if (z <= 11) {
+    //     // Zoomed back out: hide pins and deselect city/project
+    //     setShowProjects(false);
+    //     setSelectedCity(null);
+    //     setSelectedProject(null);
+    //     setSidebarOpen(false);
+    //   }
+    //   // Between 11-13: keep current showProjects state (don't change it)
+    // });
+    // // ─────────────────────────────────────────────────────────────────────
+mapInstance.current.on("zoomend", () => {
+  const z = mapInstance.current.getZoom();
+  setMapZoom(z);
+  if (z >= 13) {
+    setShowProjects(true);
+  }
+  // REMOVED: the else-if that was resetting selectedCity/selectedProject/showProjects
+  // on zoom-out. That caused city clicks to immediately close what they opened,
+  // because flyToBounds animates through intermediate zoom levels.
+});
+    const updateVisible = () => {
+      const bounds = mapInstance.current.getBounds();
+      const visible = new Set();
+      Object.values(CITY_DATA).forEach(city => {
+        if (bounds.intersects(L.latLngBounds(city.bounds))) visible.add(city.name);
+      });
+      setVisibleCities(visible);
+    };
+    mapInstance.current.on("moveend", updateVisible);
+    setTimeout(updateVisible, 0);
+    applyZoomStyling();
+
+    setTimeout(() => {
+      mapInstance.current.flyTo([30.0444, 31.2357], 10, {
+        animate: true, duration: 2.2, easeLinearity: 0.25
+      });
+    }, 4600);
+  }, []);
+
+  // ── COMPANY SELECTION: fly to areas, show only area polygons + labels ──
+  // No pins are shown. User must click an area or zoom in to see pins.
+  useEffect(() => {
+    if (!activeCompany || !mapInstance.current || !companyObj) return;
+
+    // Reset all pin-showing state when company changes
+    setShowProjects(false);
+    setSelectedCity(null);
+    setSelectedProject(null);
+    setSidebarOpen(false);
+
+    const areaBounds = [];
+    companyObj.areas.forEach(areaName => {
+      const city = CITY_DATA[areaName];
+      if (city) areaBounds.push(...city.bounds);
+    });
+    if (areaBounds.length === 0) return;
+
+    setTimeout(() => {
+      mapInstance.current.flyToBounds(L.latLngBounds(areaBounds), {
+        padding: [60, 60],
+        maxZoom: 12, // Stay at zoom 12 max — below pin threshold of 13
+        duration: 1.4
+      });
+    }, 100);
+  }, [activeCompany]);
+  // ──────────────────────────────────────────────────────────────────────
+
+  /* ── CITY POLYGONS ── */
+  useEffect(() => {
+    if (!mapInstance.current) return;
+    cityPolygonsGroup.current.clearLayers();
+    Object.values(CITY_DATA).forEach(city => {
+      const isSelected = selectedCity?.name === city.name;
+      const hasMatchingProjects = citiesWithMatches.has(city.name);
+      if (!isSelected) {
+        if (selectedCity) return;
+        if (hasActiveCriteria && !hasMatchingProjects) return;
+      }
+      const poly = L.polygon(city.bounds, {
+        color: isSelected ? "#FF6B35" : city.color, weight: isSelected ? 3 : 2,
+        opacity: isSelected ? 1 : 0.7, fillColor: city.color,
+        fillOpacity: isSelected ? 0.2 : 0.12
+      });
+      poly.on("click", () => onCityClick(city));
+      poly.addTo(cityPolygonsGroup.current);
+    });
+  }, [selectedCity, citiesWithMatches, hasActiveCriteria]);
+
+  /* ── CITY LABELS ── */
+  useEffect(() => {
+    if (!mapInstance.current) return;
+    cityLabelsGroup.current.clearLayers();
+    let citiesToShow = [];
+    if (selectedCity) {
+      citiesToShow = [selectedCity];
+    } else if (hasActiveCriteria) {
+      citiesToShow = Object.values(CITY_DATA).filter(c => citiesWithMatches.has(c.name));
+    } else {
+      citiesToShow = Object.values(CITY_DATA);
+    }
+    citiesToShow.filter(c => visibleCities.has(c.name)).forEach(city => {
+      const count = cityCounts[city.name] || 0;
+      if (!selectedCity && hasActiveCriteria && count === 0) return;
+      const isSelected = selectedCity?.name === city.name;
+      if (!cityLabelOffsetsRef.current[city.name]) {
+        const zf = Math.min(1, mapZoom / 12);
+        cityLabelOffsetsRef.current[city.name] = {
+          lat: (Math.random() - 0.5) * 0.01 * (1 - zf),
+          lng: (Math.random() - 0.5) * 0.01 * (1 - zf)
+        };
+      }
+      const off = cityLabelOffsetsRef.current[city.name];
+      const center = getPolygonCenter(city.bounds);
+      const icon = L.divIcon({
+        className: "",
+        html: `<div class="city-label ${isSelected ? "selected" : ""}"><span>${city.name}</span><span class="city-count">${count}</span></div>`,
+        iconSize: [null, null], iconAnchor: [0, 0]
+      });
+      const marker = L.marker([center[0] + off.lat, center[1] + off.lng], { icon, interactive: true }).addTo(cityLabelsGroup.current);
+      marker.on("click", (e) => { e.originalEvent.stopPropagation(); onCityClick(city); });
+    });
+  }, [cityCounts, selectedCity, citiesWithMatches, hasActiveCriteria, mapZoom, visibleCities]);
+
+  /* ── PROJECT MARKERS ──
+     Only rendered when showProjects is true.
+     showProjects is set to true ONLY by:
+       - onCityClick (user clicked an area label or polygon)
+       - zoom >= 13 (user manually zoomed in, from zoomend handler)
+       - onProjectClick (user clicked a project in the search / sidebar)
+     It is NEVER set to true automatically after company selection.
+  ── */
+  useEffect(() => {
+    if (!mapInstance.current) return;
+
+    clusterGroupRef.current.clearLayers();
+    projectPolygonsGroup.current.clearLayers();
+    selectedMarkerRef.current.clearLayers();
+    directMarkersRef.current.clearLayers();
+
+    // Gate: do not draw any pins unless explicitly triggered
+    if (!showProjects && !selectedProject) return;
+
+    const currentZoom = mapInstance.current.getZoom();
+    const useDirectLayer = currentZoom >= 14 || Boolean(selectedCity);
+
+    filteredProjects.forEach(p => {
+      if (selectedCity && p.city !== selectedCity.name) return;
+      const isSelected = selectedProject?.id === p.id;
+
+      const poly = L.polygon(p.projectBounds, {
+        color: isSelected ? "#004E89" : "#FF6B35",
+        weight: isSelected ? 3 : 2,
+        opacity: isSelected ? 1 : 0.75,
+        fillColor: isSelected ? "#004E89" : "#FF6B35",
+        fillOpacity: isSelected ? 0.18 : 0.04
+      }).addTo(projectPolygonsGroup.current);
+      poly.on("click", () => onProjectClick(p, { fly: false }));
+
+      const markerLatLng = getMarkerLocation(p);
+
+      if (isSelected) {
+        const selIcon = L.divIcon({
+          className: 'cmpd-icon-wrap',
+          html: `<div class="cmpd-marker selected"><div class="cmpd-label selected">${p.name}</div><div class="cmpd-pin selected"></div></div>`,
+          iconSize: [0, 0], iconAnchor: [0, 0]
+        });
+        const selMarker = L.marker(markerLatLng, { icon: selIcon, zIndexOffset: 9999, pane: 'selectedMarkerPane' });
+        selMarker.on("click", () => onProjectClick(p, { fly: false }));
+        selectedMarkerRef.current.addLayer(selMarker);
+      } else {
+        if (useDirectLayer) {
+          const icon = L.divIcon({
+            className: 'cmpd-icon-wrap',
+            html: `<div class="cmpd-marker"><div class="cmpd-label">${p.name}</div><div class="cmpd-pin"></div></div>`,
+            iconSize: [0, 0], iconAnchor: [0, 0]
+          });
+          const m = L.marker(markerLatLng, { icon, pane: 'projectMarkerPane' });
+          m.on("click", () => onProjectClick(p, { fly: true }));
+          directMarkersRef.current.addLayer(m);
+        } else {
+          const icon = L.divIcon({
+            className: 'cmpd-icon-wrap',
+            html: `<div class="cmpd-marker cluster-mode"><div class="cmpd-pin"></div></div>`,
+            iconSize: [0, 0], iconAnchor: [0, 0]
+          });
+          const m = L.marker(markerLatLng, { icon, pane: 'projectMarkerPane' });
+          m.bindTooltip(p.name, { className: "mytip", direction: "top", offset: [0, -8], opacity: 1, sticky: false, pane: 'tooltipPane' });
+          m.on("click", () => onProjectClick(p, { fly: true }));
+          clusterGroupRef.current.addLayer(m);
+        }
+      }
+    });
+
+    // Always show selected project pin even if it's outside the current city filter
+    if (selectedProject) {
+      const alreadyAdded = filteredProjects.some(p => p.id === selectedProject.id && (!selectedCity || p.city === selectedCity.name));
+      if (!alreadyAdded) {
+        const p = selectedProject;
+        const markerLatLng = getMarkerLocation(p);
+        const selIcon = L.divIcon({
+          className: 'cmpd-icon-wrap',
+          html: `<div class="cmpd-marker selected"><div class="cmpd-label selected">${p.name}</div><div class="cmpd-pin selected"></div></div>`,
+          iconSize: [0, 0], iconAnchor: [0, 0]
+        });
+        const selMarker = L.marker(markerLatLng, { icon: selIcon, zIndexOffset: 9999, pane: 'selectedMarkerPane' });
+        selMarker.on("click", () => onProjectClick(p, { fly: false }));
+        selectedMarkerRef.current.addLayer(selMarker);
+      }
+    }
+  }, [filteredProjects, selectedProject, selectedCity, showProjects, mapZoom]);
+
+const onCityClick = (city) => {
+  setSelectedCity(city);
+  setSidebarOpen(true);
+  setSelectedProject(null);
+  setShowProjects(true);
+
+  const bounds = L.latLngBounds(city.bounds);
+  mapInstance.current.flyToBounds(bounds, {
+    padding: [90, 90],
+    maxZoom: 15,
+    duration: 0.8
+  });
+};
+
+  const onProjectClick = (project, { fly } = { fly: true }) => {
+    setSelectedProject(project);
+    setSelectedCity(CITY_DATA[project.city] || null);
+    setShowProjects(true); // ← explicit user action
+    if (fly) mapInstance.current.flyToBounds(L.latLngBounds(project.projectBounds), { padding: [80, 80], maxZoom: 17, duration: 0.9 });
+  };
+
+  const handleSearchSelect = (item, type) => {
+    setSearchFocused(false);
+    if (type === 'city') {
+      setSelectedProject(null);
+      setSelectedCity(item);
+      setSidebarOpen(true);
+      setShowProjects(true); // ← explicit user action via search
+      mapInstance.current.flyToBounds(L.latLngBounds(item.bounds), { padding: [60, 60], maxZoom: 14, duration: 0.95 });
+      setSearch("");
+    } else if (type === 'project') {
+      setSelectedProject(item);
+      setSelectedCity(CITY_DATA[item.city] || null);
+      setShowProjects(true); // ← explicit user action via search
+      mapInstance.current.flyToBounds(L.latLngBounds(item.projectBounds), { padding: [80, 80], maxZoom: 17, duration: 1 });
+      setSearch("");
+    }
+  };
+
+  const resetView = () => {
+    setSelectedCity(null);
+    setSelectedProject(null);
+    setSidebarOpen(false);
+    setSearch("");
+    setSearchQuery("");
+    setSearchFocused(false);
+    setShowProjects(false); // ← hide all pins on reset
+    setFilters({
+      priceMin: "", priceMax: "", delivery: new Set(), types: new Set(),
+      bedrooms: [], bathrooms: [], areaMin: "", areaMax: "",
+      hasGarden: false, hasRoof: false, hasPool: false, hasGarage: false,
+      paymentPlan: null, downPayment: "", monthlyInstallments: "",
+      installmentsYears: new Set(), finishing: new Set(), saleType: new Set()
+    });
+    setActivePanel(null);
+    mapInstance.current.flyTo([30.0444, 31.2357], 10, { animate: true, duration: 1.2, easeLinearity: 0.3 });
+  };
+
+  const toggleSet = (key, value) => setFilters(prev => { const n = new Set(prev[key]); n.has(value) ? n.delete(value) : n.add(value); return { ...prev, [key]: n }; });
+  const toggleArray = (key, value) => setFilters(prev => { const a = [...prev[key]]; return a.includes(value) ? { ...prev, [key]: a.filter(v => v !== value) } : { ...prev, [key]: [...a, value] }; });
+  const clearPanel = (panel) => {
+    if (panel === "price") setFilters(prev => ({ ...prev, priceMin: "", priceMax: "" }));
+    else if (panel === "delivery") setFilters(prev => ({ ...prev, delivery: new Set() }));
+    else if (panel === "types") setFilters(prev => ({ ...prev, types: new Set() }));
+    else if (panel === "more") setFilters(prev => ({
+      ...prev, bedrooms: [], bathrooms: [], areaMin: "", areaMax: "",
+      hasGarden: false, hasRoof: false, hasPool: false, hasGarage: false,
+      paymentPlan: null, downPayment: "", monthlyInstallments: "",
+      installmentsYears: new Set(), finishing: new Set(), saleType: new Set()
+    }));
+  };
+
+  const sidebarProjects = useMemo(() => selectedCity ? filteredProjects.filter(p => p.city === selectedCity.name) : filteredProjects, [filteredProjects, selectedCity]);
+
+  const activeFilterCount = useMemo(() => {
+    let c = 0;
+    if (filters.priceMin || filters.priceMax) c++;
+    if (filters.delivery.size) c++;
+    if (filters.types.size) c++;
+    if (filters.bedrooms.length > 0 || filters.bathrooms.length > 0 || filters.areaMin || filters.areaMax ||
+        filters.hasGarden || filters.hasRoof || filters.hasPool || filters.hasGarage ||
+        filters.paymentPlan || filters.downPayment || filters.monthlyInstallments ||
+        filters.installmentsYears.size > 0 || filters.finishing.size > 0 || filters.saleType.size > 0) c++;
+    return c;
+  }, [filters]);
+
+  const handleFilterClick = (panel) => setActivePanel(activePanel === panel ? null : panel);
+
+  const badgeCompoundsCount = selectedProject ? 1 : selectedCity ? sidebarProjects.length : filteredProjects.length;
+  const badgeAreasCount = selectedProject ? 1 : selectedCity ? 1 : citiesWithMatches.size;
+  const hideBottomControls = badgeCompoundsCount === 1 && badgeAreasCount === 1;
+
+  const handleCompanySelect = (companyId) => {
+    setActiveCompany(companyId);
+    setShowCompanyModal(false);
+  };
+
+  return (
+    <div className="app-container">
+      {showEarthIntro && <EarthIntro />}
+
+      {!showEarthIntro && showCompanyModal && isAdminOrDev && (
+        <CompanySelectModal onSelect={handleCompanySelect} />
+      )}
+
+      <div className="main-content">
+        <div className="map-wrapper">
+          <div id="map" ref={mapRef}></div>
+
+          <div className="top-controls" style={{ animation: showEarthIntro ? 'none' : 'fadeIn 0.8s ease-out', opacity: showEarthIntro ? 0 : 1 }}>
+            <div className="search-container">
+              <div className={`search-box ${searchFocused ? "focused" : ""}`}>
+                <span className="search-icon">🔍</span>
+                <input value={search} onChange={e => setSearch(e.target.value)}
+                  onFocus={() => setSearchFocused(true)}
+                  onBlur={() => setTimeout(() => setSearchFocused(false), 200)}
+                  placeholder="Search by City or Compound" />
+                {search && <button className="clear-search" onClick={() => { setSearch(""); setSearchQuery(""); }}>×</button>}
+              </div>
+
+              {searchFocused && search.trim() && (
+                <div className="search-results">
+                  {(() => {
+                    const s = search.trim().toLowerCase();
+                    const areas = Object.values(CITY_DATA).filter(c => c.name.toLowerCase().includes(s)).filter(c => {
+                      if (selectedCity) return c.name === selectedCity.name;
+                      if (hasActiveCriteria) return citiesWithMatches.has(c.name);
+                      return true;
+                    });
+                    const compounds = filteredProjects.filter(p =>
+                      p.name.toLowerCase().includes(s) ||
+                      p.city.toLowerCase().includes(s)
+                    ).slice(0, 6);
+
+                    if (!areas.length && !compounds.length) return (
+                      <div className="result-category">
+                        <div className="result-category-title">No Results</div>
+                        <div className="result-item"><div className="result-icon">❌</div><div className="result-content"><div className="result-name">No matches found</div></div></div>
+                      </div>
+                    );
+                    return (<>
+                      {areas.length > 0 && <div className="result-category">
+                        <div className="result-category-title">Areas ({areas.length})</div>
+                        {areas.map(a => <div key={a.name} className="result-item" onClick={() => handleSearchSelect(a, 'city')}><div className="result-icon">📍</div><div className="result-content"><div className="result-name">{a.name}</div><div className="result-sub">{cityCounts[a.name] || 0} compounds</div></div></div>)}
+                      </div>}
+                      {compounds.length > 0 && <div className="result-category">
+                        <div className="result-category-title">Compounds ({compounds.length})</div>
+                        {compounds.map(c => <div key={c.id} className="result-item" onClick={() => handleSearchSelect(c, 'project')}><div className="result-icon">🏢</div><div className="result-content"><div className="result-name">{c.name}</div><div className="result-sub">📍 {c.city}</div></div></div>)}
+                      </div>}
+                      <div className="search-reset-row" onClick={resetView}><span>🔄</span><span>Reset View & Filters</span></div>
+                    </>);
+                  })()}
+                </div>
+              )}
+            </div>
+
+            <div className="right-controls">
+              <div className="filters-container">
+                {isAdminOrDev && (
+                  <button
+                    className="filter-pill"
+                    style={{ borderColor: companyObj?.color, color: companyObj?.color }}
+                    onClick={() => setShowCompanyModal(true)}
+                  >
+                    <span className="filter-pill-icon">{companyObj?.emoji || "🏢"}</span>
+                    <span>{companyObj ? companyObj.name : "Select Company"}</span>
+                  </button>
+                )}
+                {[
+                  { key: "price", icon: "💰", label: "Price Range", badge: (filters.priceMin || filters.priceMax) ? 1 : 0 },
+                  { key: "delivery", icon: "📅", label: "Delivery", badge: filters.delivery.size },
+                  { key: "types", icon: "🏠", label: "Property Types", badge: filters.types.size },
+                  { key: "more", icon: "⚙️", label: "More Filters", badge: activeFilterCount },
+                ].map(({ key, icon, label, badge }) => (
+                  <div key={key} ref={el => filterRefs.current[key] = el} style={{ position: 'relative' }}>
+                    <button className={`filter-pill ${activePanel === key ? "active" : ""}`} onClick={() => handleFilterClick(key)}>
+                      <span className="filter-pill-icon">{icon}</span>
+                      <span>{label}</span>
+                      {badge > 0 && <span className="filter-badge">{badge}</span>}
+                    </button>
+                    {activePanel === key && filterPositions[key] && (
+                      key === "price" ? <PriceFilterPanel filters={filters} setFilters={setFilters} onClose={() => setActivePanel(null)} onClear={() => clearPanel("price")} position={filterPositions[key]} /> :
+                      key === "delivery" ? <DeliveryFilterPanel filters={filters} toggleSet={toggleSet} onClose={() => setActivePanel(null)} onClear={() => clearPanel("delivery")} position={filterPositions[key]} /> :
+                      key === "types" ? <TypesFilterPanel filters={filters} toggleSet={toggleSet} onClose={() => setActivePanel(null)} onClear={() => clearPanel("types")} position={filterPositions[key]} /> :
+                      <MoreFilterPanel filters={filters} setFilters={setFilters} toggleArray={toggleArray} toggleSet={toggleSet} onClose={() => setActivePanel(null)} onClear={() => clearPanel("more")} position={filterPositions[key]} />
+                    )}
+                  </div>
+                ))}
+              </div>
+              <button className="reset-under-search" onClick={resetView}>🔄 Reset View</button>
+            </div>
+          </div>
+
+          {!hideBottomControls && (
+            <div className="bottom-badge" style={{ animation: showEarthIntro ? 'none' : 'fadeIn 0.8s ease-out 0.3s forwards', opacity: showEarthIntro ? 0 : 1 }}>
+              <span>{badgeCompoundsCount}</span>&nbsp;Compounds&nbsp;•&nbsp;<span>{badgeAreasCount}</span>&nbsp;Areas
+            </div>
+          )}
+          {!hideBottomControls && (
+            <div className="list-view-pill" onClick={() => setSidebarOpen(prev => !prev)} style={{ animation: showEarthIntro ? 'none' : 'fadeIn 0.8s ease-out 0.6s forwards', opacity: showEarthIntro ? 0 : 1 }}>
+              ☰ List View ({sidebarProjects.length})
+            </div>
+          )}
+        </div>
+
+        {sidebarOpen && (
+          <Sidebar
+            title={selectedCity ? selectedCity.name : (companyObj ? `${companyObj.name} Compounds` : "All Compounds")}
+            subtitle={`${sidebarProjects.length} results`}
+            projects={sidebarProjects}
+            selectedProject={selectedProject}
+            onClose={() => setSidebarOpen(false)}
+            onProjectClick={p => onProjectClick(p, { fly: true })}
+          />
+        )}
+        {selectedProject && (
+          <ProjectModal
+            project={selectedProject}
+            onClose={() => setSelectedProject(null)}
+            company={companyObj}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+const root = ReactDOM.createRoot(document.getElementById("root"));
+root.render(<App />);
+  </script>
+</body>
+</html>
